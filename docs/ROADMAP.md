@@ -28,7 +28,7 @@
 - [ ] Перенести основной legacy Clipmap в отдельный renderer и подключить его к основной React-оболочке после регрессионных проверок.
 - [ ] Заменить legacy IIFE явным жизненным циклом TerrainApplication (init, update, resize, dispose).
 - [ ] Разделить renderer, scene, camera, input, world и UI на независимые модули.
-- [x] Выделить состояние и расчёт движения камеры в `src/engine/renderer/CameraController.ts`; регистрация DOM-событий пока остаётся в legacy entrypoint.
+- [x] Выделить состояние и расчёт движения камеры в `src/engine/renderer/CameraController.ts` и регистрацию DOM-событий в `src/engine/renderer/CameraInputAdapter.ts`; поддержать `attach()`, `detach()`, `dispose()`, очистку клавиш, освобождение Pointer Lock и повторное подключение при возврате страницы из back-forward cache.
 - [x] Вынести ограниченное управление историей мазков в TypeScript-модуль, сохранив формат записей legacy и текущее поведение undo/redo.
 - [x] Вынести сбор уникальных изменений мазка в `StrokeJournal`, сохранив legacy-формат `idx/old/nw` и прежнее поведение применения дельт.
 - [x] Вынести чистые вычисления затухания, краевого ослабления, окна smooth 5×5 и дельт шести базовых кистей в `src/engine/legacy/brushMath.ts`; обход хранилища и запись истории остаются в legacy runtime.
