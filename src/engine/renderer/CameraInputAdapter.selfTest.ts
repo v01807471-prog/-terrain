@@ -66,7 +66,9 @@ class FakeCanvas extends FakeEventTarget {
 
 class FakeWindow extends FakeEventTarget {}
 
-function keyboardEvent(code: string, options: { repeat?: boolean; tagName?: string } = {}): KeyboardEvent {
+type TestKeyboardEvent = KeyboardEvent & { wasPrevented(): boolean };
+
+function keyboardEvent(code: string, options: { repeat?: boolean; tagName?: string } = {}): TestKeyboardEvent {
   let prevented = false;
   const event = {
     code,
@@ -75,7 +77,7 @@ function keyboardEvent(code: string, options: { repeat?: boolean; tagName?: stri
     preventDefault: () => { prevented = true; },
     wasPrevented: () => prevented
   };
-  return event as unknown as KeyboardEvent;
+  return event as unknown as TestKeyboardEvent;
 }
 
 export function runCameraInputAdapterSelfTests(): { passed: string[] } {
