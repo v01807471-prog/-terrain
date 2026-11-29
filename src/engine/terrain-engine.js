@@ -13,6 +13,7 @@ import { StrokeJournal } from "./legacy/StrokeJournal.js";
 import { brushEdgeFactor, calculateBrushDelta, sampleSmoothHeight, smoothFalloff } from "./legacy/brushMath.js";
 import { ClipmapLayout } from "./renderer/ClipmapLayout.js";
 import { CameraController } from "./renderer/CameraController.js";
+import { CameraInputAdapter } from "./renderer/CameraInputAdapter.js";
 
 (async()=>{
 try{
@@ -896,30 +897,6 @@ camera.position.set(
 
 const cameraController=new CameraController(camera,{eyeHeight:EYE_HEIGHT});
 
-renderer.domElement.addEventListener("click",()=>{
-
- if(!cameraController.pointerLocked){
-  renderer.domElement.requestPointerLock();
- }
-});
-
-document.addEventListener("pointerlockchange",()=>{
-
- cameraController.setPointerLocked(
-  document.pointerLockElement===renderer.domElement
- );
-
- if(!cameraController.pointerLocked){
-  brushButton=-1;
-  endStroke();
- }
-});
-
-document.addEventListener("mousemove",e=>{
-
- cameraController.handleMouseMove(e.movementX,e.movementY);
-});
-
 function toggleFreeCamera(){
 
  const detached=cameraController.toggleFreeCamera();
@@ -940,58 +917,41 @@ function toggleFreeCamera(){
  }
 }
 
-document.addEventListener("keydown",e=>{
-
- if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
-
- if(e.code==="KeyN"&&!e.repeat){
-  toggleGraph();
-  return;
+const cameraInput = new CameraInputAdapter(
+ {
+  canvas:renderer.domElement,
+  document,
+  window
+ },
+ cameraController,
+ {
+  isGraphOpen:()=>graphOpen,
+  toggleGraph:()=>toggleGraph(),
+  pickPin,
+  toggleFreeCamera,
+  toggleGrid:()=>{
+   showGrid=!showGrid;
+   uniforms.uGrid.value=showGrid?1:0;
+  },
+  toggleTriangles:()=>{
+   showTriangles=!showTriangles;
+   document.getElementById("wGrid").textContent=
+    showTriangles?"TRIANGLES ON":"OFF";
+  },
+  undo,
+  redo,
+  onPointerLockLost:()=>{
+   brushButton=-1;
+   endStroke();
+  }
  }
+);
 
- if(graphOpen)return;
+cameraInput.attach();
 
- if(e.code==="KeyF"&&!e.repeat&&cameraController.pointerLocked)pickPin();
-
- cameraController.setKey(e.code,true);
-
- if(e.code==="KeyV"&&!e.repeat){
-  toggleFreeCamera();
- }
-
- if(e.code==="KeyG"&&!e.repeat){
-
-  showGrid=!showGrid;
-  uniforms.uGrid.value=showGrid?1:0;
- }
-
- if(e.code==="KeyT"&&!e.repeat){
-
-  showTriangles=!showTriangles;
-
-  document.getElementById("wGrid").textContent=
-   showTriangles?"TRIANGLES ON":"OFF";
- }
-
- if(e.code==="KeyZ"&&!e.repeat)undo();
- if(e.code==="KeyY"&&!e.repeat)redo();
-
- if([
-  "KeyW","KeyA","KeyS","KeyD",
-  "Space","ShiftLeft",
-  "ControlLeft","ControlRight"
- ].includes(e.code)){
-  e.preventDefault();
- }
-});
-
-document.addEventListener("keyup",e=>{
- cameraController.setKey(e.code,false);
-});
-
-window.addEventListener("blur",()=>{
- cameraController.clearKeys();
-});
+// При возврате страницы из back-forward cache ввод подключается повторно.
+window.addEventListener("pagehide",()=>cameraInput.detach());
+window.addEventListener("pageshow",()=>cameraInput.attach());
 
 function updateMovement(dt){
  cameraController.update(dt,seaLevel,groundHeight);
