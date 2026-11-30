@@ -14,6 +14,7 @@ import { brushEdgeFactor, calculateBrushDelta, sampleSmoothHeight, smoothFalloff
 import { ClipmapLayout } from "./renderer/ClipmapLayout.js";
 import { CameraController } from "./renderer/CameraController.js";
 import { CameraInputAdapter } from "./renderer/CameraInputAdapter.js";
+import { TerrainApplication } from "./renderer/TerrainApplication.js";
 
 (async()=>{
 try{
@@ -947,11 +948,7 @@ const cameraInput = new CameraInputAdapter(
  }
 );
 
-cameraInput.attach();
 
-// При возврате страницы из back-forward cache ввод подключается повторно.
-window.addEventListener("pagehide",()=>cameraInput.detach());
-window.addEventListener("pageshow",()=>cameraInput.attach());
 
 function updateMovement(dt){
  cameraController.update(dt,seaLevel,groundHeight);
@@ -2238,19 +2235,7 @@ function updatePanel(now,dt){
  }
 }
 
-// RESIZE
-
-window.addEventListener("resize",()=>{
-
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
-
- renderer.setSize(innerWidth,innerHeight);
-
- renderer.setPixelRatio(
-  Math.min(devicePixelRatio,pixelCap)
- );
-});
+// RESIZE и кадровый цикл переданы TerrainApplication.
 
 // START
 
@@ -2261,50 +2246,110 @@ console.info("Clipmap: levels/grid from quality settings, tiles, frustum + hole 
 console.info("Physics uses the same triangles as the LOD0 mesh");
 console.info("V: free camera | T: triangle wireframe (color = LOD) | G: LOD cell grid");
 
-let last=performance.now();
+function disposeRuntimeResources(){
+ cameraInput.dispose();
 
-function animate(now){
+ const geometries=new Set();
+ const materials=new Set();
+ const textures=new Set([macroTexture,detailTexture,deltaTexture,fallbackTex]);
 
- requestAnimationFrame(animate);
+ for(const asset of assets.values()){
+  if(asset.texture)textures.add(asset.texture);
+ }
 
- const dt=Math.min((now-last)/1000,.04);
-
- last=now;
-
- let t=performance.now();
-
- updateMovement(dt);
- updateBrush(dt);
-
- const moveMs=performance.now()-t;
-
- t=performance.now();
-
- updateClipmaps();
-
- const worldMs=performance.now()-t;
-
- const buildMs=0;
-
- t=performance.now();
-
- flushDelta(now);
- renderer.render(scene,camera);
-
- const renderMs=performance.now()-t;
-
- stages={
-  move:moveMs,
-  world:worldMs,
-  build:buildMs,
-  render:renderMs,
-  total:moveMs+worldMs+buildMs+renderMs
+ const collectTexture=value=>{
+  if(!value||typeof value!=="object")return;
+  if(value.isTexture){
+   textures.add(value);
+   return;
+  }
+  if(Array.isArray(value)){
+   for(const item of value)collectTexture(item);
+  }
  };
 
- updatePanel(now,dt);
+ scene.traverse(object=>{
+  const drawable=object;
+  if(drawable.geometry)geometries.add(drawable.geometry);
+
+  const objectMaterials=Array.isArray(drawable.material)
+   ?drawable.material
+   :(drawable.material?[drawable.material]:[]);
+
+  for(const material of objectMaterials){
+   materials.add(material);
+
+   if(material.uniforms){
+    for(const uniform of Object.values(material.uniforms)){
+     collectTexture(uniform.value);
+    }
+   }
+
+   if(material.map&&material.map.isTexture)textures.add(material.map);
+  }
+ });
+
+ for(const texture of textures)texture.dispose();
+ for(const material of materials)material.dispose();
+ for(const geometry of geometries)geometry.dispose();
+
+ scene.clear();
+ renderer.dispose();
+ renderer.domElement.remove();
 }
 
-requestAnimationFrame(animate);
+const application=new TerrainApplication({
+ update(now,dt){
+  let t=performance.now();
+
+  updateMovement(dt);
+  updateBrush(dt);
+
+  const moveMs=performance.now()-t;
+
+  t=performance.now();
+
+  updateClipmaps();
+
+  const worldMs=performance.now()-t;
+  const buildMs=0;
+
+  t=performance.now();
+
+  flushDelta(now);
+  renderer.render(scene,camera);
+
+  const renderMs=performance.now()-t;
+
+  stages={
+   move:moveMs,
+   world:worldMs,
+   build:buildMs,
+   render:renderMs,
+   total:moveMs+worldMs+buildMs+renderMs
+  };
+
+  updatePanel(now,dt);
+ },
+ resize({width,height,pixelRatio}){
+  camera.aspect=width/height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width,height);
+  renderer.setPixelRatio(Math.min(pixelRatio,pixelCap));
+ },
+ suspend(){
+  cameraInput.detach();
+ },
+ resume(){
+  cameraInput.attach();
+ },
+ dispose(){
+  disposeRuntimeResources();
+ }
+});
+
+application.init();
 
 }catch(err){
 

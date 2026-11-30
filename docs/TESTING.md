@@ -74,3 +74,19 @@ GitHub Actions выполняет в указанном порядке:
 Добавлено 26 проверок адаптера. Общий набор — 162 проверки. Последний успешный CI на HEAD `011fd1d30f80f51d717531320fd42f4c2132d8e4`: [run #436](https://github.com/v01807471-prog/-terrain/actions/runs/46236099018). Он выполнил `npm run typecheck`, `npm test` и `npm run build`.
 
 Эти тесты используют поддельные EventTarget и подтверждают контракт подписок/команд. Они не заменяют реальный браузерный тест Pointer Lock, back-forward cache, взаимодействия с панелями или WebGL.
+
+
+## Жизненный цикл TerrainApplication
+
+TerrainApplication.selfTest.ts проверяет:
+- первичный resize и запуск единственного RAF;
+- идемпотентность init() и dispose();
+- передачу delta time и ограничение шага 40 мс;
+- обработку resize с новыми размерами и pixel ratio;
+- остановку цикла при входе в BFCache и отсутствие update во время паузы;
+- восстановление ввода/viewport/RAF при возврате из BFCache;
+- завершение при обычном pagehide и удаление обработчиков;
+- повторную очистку, dispose до init и запрет init после dispose;
+- продолжение планирования кадров после исключения в callback update.
+
+Добавлено 17 проверок; общий набор увеличен с 162 до 179. Они проверяют lifecycle coordinator на внедряемом тестовом host. Они не заменяют браузерный тест реального BFCache, Pointer Lock и WebGL, а также не доказывают, что все legacy UI-обработчики уже входят в единый lifecycle.

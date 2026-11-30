@@ -7,6 +7,7 @@ import { runEditorTelemetrySelfTests } from '../.test-dist/ui/EditorTelemetry.js
 import { runClipmapLayoutSelfTests } from '../.test-dist/engine/renderer/ClipmapLayout.selfTest.js';
 import { runCameraControllerSelfTests } from '../.test-dist/engine/renderer/CameraController.selfTest.js';
 import { runCameraInputAdapterSelfTests } from '../.test-dist/engine/renderer/CameraInputAdapter.selfTest.js';
+import { runTerrainApplicationSelfTests } from '../.test-dist/engine/renderer/TerrainApplication.selfTest.js';
 
 const suites = [
   ['Terrain и TerrainEditStore', runTerrainSelfTests()],
@@ -17,6 +18,7 @@ const suites = [
   ['Размещение основного Clipmap', runClipmapLayoutSelfTests()],
   ['Контроллер камеры', runCameraControllerSelfTests()],
   ['Адаптер ввода камеры', runCameraInputAdapterSelfTests()],
+  ['Жизненный цикл TerrainApplication', runTerrainApplicationSelfTests()],
   ['Физический прототип', runTerrainPhysicsSelfTests()]
 ];
 let total = 0;
