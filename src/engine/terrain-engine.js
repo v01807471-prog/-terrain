@@ -15,6 +15,7 @@ import { ClipmapLayout } from "./renderer/ClipmapLayout.js";
 import { CameraController } from "./renderer/CameraController.js";
 import { CameraInputAdapter } from "./renderer/CameraInputAdapter.js";
 import { TerrainApplication } from "./renderer/TerrainApplication.js";
+import { createTerrainScene } from "./renderer/TerrainScene.js";
 
 (async()=>{
 try{
@@ -23,32 +24,12 @@ const THREE=await import("three");
 
 // SCENE
 
-const scene=new THREE.Scene();
-const SKY=0x9dc7e1;
-scene.background=new THREE.Color(SKY);
-
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.3,7000);
-
 let pixelCap=1.6;
-
-const renderer=new THREE.WebGLRenderer({
- antialias:true,
- powerPreference:"high-performance"
-});
-
-renderer.setPixelRatio(Math.min(devicePixelRatio,pixelCap));
-renderer.setSize(innerWidth,innerHeight);
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
-
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xcce8ff,0x65704c,1.9));
-
-const sun=new THREE.DirectionalLight(0xfff0d5,2.1);
-sun.position.set(-65,105,55);
-scene.add(sun);
+const terrainScene=createTerrainScene(THREE,{
+ document,
+ viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio}
+},pixelCap);
+const {scene,camera,renderer}=terrainScene;
 
 // WORLD DATA
 
@@ -71,7 +52,7 @@ try{
  for(const k in Q)if(k in saved&&typeof saved[k]===typeof Q[k])Q[k]=saved[k];
 }catch{}
 pixelCap=Q.scale;
-renderer.setPixelRatio(Math.min(devicePixelRatio,pixelCap));
+terrainScene.setPixelRatio(devicePixelRatio,pixelCap);
 let GROUND_CELL=Q.cell;
 let brushSlope=.35;
 let flattenMode="stroke";
@@ -1843,8 +1824,7 @@ function syncQUI(){
 
 function applyRenderScale(){
  pixelCap=Q.scale;
- renderer.setPixelRatio(Math.min(devicePixelRatio,pixelCap));
- renderer.setSize(innerWidth,innerHeight);
+ terrainScene.setRenderScale(innerWidth,innerHeight,devicePixelRatio,pixelCap);
 }
 
 function applyQ(key){
@@ -2249,53 +2229,10 @@ console.info("V: free camera | T: triangle wireframe (color = LOD) | G: LOD cell
 function disposeRuntimeResources(){
  cameraInput.dispose();
 
- const geometries=new Set();
- const materials=new Set();
- const textures=new Set([macroTexture,detailTexture,deltaTexture,fallbackTex]);
+ const textures=[macroTexture,detailTexture,deltaTexture,fallbackTex];
+ for(const asset of assets.values())if(asset.texture)textures.push(asset.texture);
 
- for(const asset of assets.values()){
-  if(asset.texture)textures.add(asset.texture);
- }
-
- const collectTexture=value=>{
-  if(!value||typeof value!=="object")return;
-  if(value.isTexture){
-   textures.add(value);
-   return;
-  }
-  if(Array.isArray(value)){
-   for(const item of value)collectTexture(item);
-  }
- };
-
- scene.traverse(object=>{
-  const drawable=object;
-  if(drawable.geometry)geometries.add(drawable.geometry);
-
-  const objectMaterials=Array.isArray(drawable.material)
-   ?drawable.material
-   :(drawable.material?[drawable.material]:[]);
-
-  for(const material of objectMaterials){
-   materials.add(material);
-
-   if(material.uniforms){
-    for(const uniform of Object.values(material.uniforms)){
-     collectTexture(uniform.value);
-    }
-   }
-
-   if(material.map&&material.map.isTexture)textures.add(material.map);
-  }
- });
-
- for(const texture of textures)texture.dispose();
- for(const material of materials)material.dispose();
- for(const geometry of geometries)geometry.dispose();
-
- scene.clear();
- renderer.dispose();
- renderer.domElement.remove();
+ terrainScene.dispose(textures);
 }
 
 const application=new TerrainApplication({
@@ -2332,11 +2269,7 @@ const application=new TerrainApplication({
   updatePanel(now,dt);
  },
  resize({width,height,pixelRatio}){
-  camera.aspect=width/height;
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(width,height);
-  renderer.setPixelRatio(Math.min(pixelRatio,pixelCap));
+  terrainScene.resize({width,height,pixelRatio},pixelCap);
  },
  suspend(){
   cameraInput.detach();

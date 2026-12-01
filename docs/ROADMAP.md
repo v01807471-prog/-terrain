@@ -27,7 +27,8 @@
 - [x] Создать изолированный V2 TerrainRenderer с кольцами Clipmap, LOD/geomorph и повторным использованием instanced geometry для physics-v2 demo.
 - [ ] Перенести основной legacy Clipmap в отдельный renderer и подключить его к основной React-оболочке после регрессионных проверок.
 - [ ] Заменить legacy IIFE явным жизненным циклом TerrainApplication (init, update, resize, dispose).
-- [x] Вынести кадровый цикл, resize и обработку pagehide/pageshow в src/engine/renderer/TerrainApplication.ts; добавить init/update/resize/dispose, отмену RAF, восстановление после BFCache и очистку ресурсов Three.js основной сцены. Legacy IIFE и регистрация остальных UI-событий пока остаются.
+- [x] Вынести кадровый цикл и обработку pagehide/pageshow в `TerrainApplication`; координатор управляет RAF и делегирует resize/освобождение отдельным владельцам ресурсов.
+- [x] Вынести создание основной Three.js-сцены, PerspectiveCamera, WebGLRenderer, исходное освещение и освобождение уникальных геометрий/материалов/текстур в `src/engine/renderer/TerrainScene.ts`; сохранить прежние параметры, повторно используемые текстуры ассетов и идемпотентный dispose.
 - [ ] Разделить renderer, scene, camera, input, world и UI на независимые модули.
 - [x] Выделить состояние и расчёт движения камеры в `src/engine/renderer/CameraController.ts` и регистрацию DOM-событий в `src/engine/renderer/CameraInputAdapter.ts`; поддержать `attach()`, `detach()`, `dispose()`, очистку клавиш, освобождение Pointer Lock и повторное подключение при возврате страницы из back-forward cache.
 - [x] Вынести ограниченное управление историей мазков в TypeScript-модуль, сохранив формат записей legacy и текущее поведение undo/redo.
@@ -99,3 +100,12 @@ TerrainApplication теперь управляет запуском и оста�
 Dispose отменяет ожидающий RAF, снимает собственные обработчики жизненного цикла, освобождает Pointer Lock через CameraInputAdapter, обходит текущую Three.js-сцену, освобождает уникальные геометрии/материалы/текстуры, включая загруженные ассеты, вызывает renderer.dispose() и удаляет canvas.
 
 Это промежуточный lifecycle coordinator, а не завершённая замена legacy IIFE: создание сцены, алгоритмы update, DOM-обработчики инструментов/графа/ресурсов и асинхронная загрузка ассетов ещё остаются в terrain-engine.js. Общая задача полного TerrainApplication поэтому остаётся незавершённой.
+
+
+## Создание сцены и владение GPU-ресурсами — первый перенос
+
+Основная страница теперь создаёт сцену через `src/engine/renderer/TerrainScene.ts`. Модуль сохраняет прежние параметры PerspectiveCamera (FOV 72, near 0.3, far 7000), WebGLRenderer (antialias, high-performance, sRGB, ACES Filmic, exposure 1.15), цвет фона и два источника освещения. Он также отвечает за resize камеры/renderer, отдельное изменение pixel ratio при переключении качества и освобождение сцены.
+
+При dispose ресурсы собираются по уникальным ссылкам: геометрии, материалы, текстуры из map/uniforms, процедурные macro/detail/delta textures, fallback texture и пользовательские asset textures. Общие ресурсы освобождаются один раз, сцена очищается, WebGLRenderer уничтожается, canvas удаляется. Повторный dispose и resize после dispose безопасны. TerrainApplication остаётся координатором кадрового цикла и передаёт управление жизненным циклом сцены модулю TerrainScene.
+
+Добавлено 14 автоматических проверок создания сцены, параметров рендерера, resize, изменения качества, уникальности освобождения ресурсов и идемпотентного dispose. Браузерная проверка WebGL и сценариев загрузки/смены пользовательских текстур по-прежнему требуется.
