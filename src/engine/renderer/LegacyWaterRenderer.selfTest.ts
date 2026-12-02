@@ -95,10 +95,13 @@ export function runLegacyWaterRendererSelfTests(): { passed: string[] } {
     && deep.toArray().join(',') === '0.01,0.04,0.09',
     'цвета мелкой и глубокой воды копируются в повторно используемые Vector3');
 
+  const fogColor = terrainUniforms.uFogColor.value as THREE.Color;
   assert(terrainUniforms.uFogNear.value === 80 && terrainUniforms.uFogFar.value === 420
     && (scene.background as THREE.Color).getHexString() === '123456'
-    && (terrainUniforms.uFogColor.value as THREE.Color).getHexString() === '123456',
-    'fog-граф синхронизирует диапазон тумана, цвет фона и terrain fog uniform');
+    && Math.abs(fogColor.r - 18 / 255) < 1e-8
+    && Math.abs(fogColor.g - 52 / 255) < 1e-8
+    && Math.abs(fogColor.b - 86 / 255) < 1e-8,
+    'fog-граф синхронизирует диапазон тумана, цвет фона и линейные компоненты terrain fog uniform');
 
   water.setScale(250);
   water.setPosition(12, -8);
