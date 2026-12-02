@@ -116,3 +116,6 @@ TerrainApplication.selfTest.ts проверяет:
 - удаление mesh и однократное освобождение геометрии/материала при повторном dispose.
 
 Набор проверяет контракт Three.js-объектов в Node.js без создания WebGL-контекста. Он не подтверждает визуальную корректность пены, береговой линии, прозрачности, fog blending или поведения шейдера на реальном GPU.
+
+
+Добавлено 15 проверок `LegacyWaterRenderer`; общий набор проекта увеличен с 193 до 208. CI [#444](https://github.com/v01807471-prog/-terrain/actions/runs/46822989761) на HEAD `16ae4a81502e211386c1bfe7cbddc0e5c2b3f136` успешно выполнил установку зависимостей, TypeScript typecheck, `npm test` и production build. Браузерный/WebGL-тест воды не выполнялся.
