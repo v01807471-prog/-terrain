@@ -16,6 +16,7 @@ import { CameraController } from "./renderer/CameraController.js";
 import { CameraInputAdapter } from "./renderer/CameraInputAdapter.js";
 import { TerrainApplication } from "./renderer/TerrainApplication.js";
 import { createTerrainScene } from "./renderer/TerrainScene.js";
+import { LegacyWaterRenderer } from "./renderer/LegacyWaterRenderer.js";
 
 (async()=>{
 try{
@@ -274,81 +275,20 @@ async function addUserAsset(file,id,name,persist){
  return a;
 }
 
-// ENVIRONMENT: океан и туман (настраиваются узлами «▶ Океан» и «▶ Туман»)
+// ENVIRONMENT: вода и туман основной страницы. Terrain по-прежнему задаёт высоту через GLSL-граф.
 
-const waterU={
- uSea:{value:-6},
- uWaterShallow:{value:new THREE.Vector3(.03,.32,.36)},
- uWaterDeep:{value:new THREE.Vector3(.0,.025,.08)},
- uClarity:{value:.35},
- uWave:{value:1},
- uTime:{value:0},
- uWaveScale:{value:1},
- uWaveSpeed:{value:1},
- uGlint:{value:1},
- uFoam:{value:.75},
- uOpacity:{value:1},
- uShore:{value:.6},
- uFade:{value:220}
-};
-
-
-
-
-
-const waterMesh=new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial());
-waterMesh.frustumCulled=false;
-waterMesh.renderOrder=10;
-waterMesh.visible=false;
-scene.add(waterMesh);
-
-let seaLevel=-1e9,curFog=null;
-
-function rebuildWater(c){
- waterMesh.material.dispose();
- waterMesh.material=new THREE.ShaderMaterial({
-  uniforms:{...uniforms,...waterU},
-  vertexShader:waterVertex,
-  fragmentShader:waterFragTemplate.replace("__NOISE__",()=>NOISE_GLSL).replace("__GRAPH_HEIGHT__",()=>c.glHeight),
-  transparent:true,
-  depthWrite:false,
-  side:THREE.DoubleSide
- });
-}
+const waterRenderer = new LegacyWaterRenderer(THREE, scene, uniforms, {
+ vertex:waterVertex,
+ fragmentTemplate:waterFragTemplate,
+ noise:NOISE_GLSL
+});
 
 function applyFog(){
- const f=curFog;
- const on=!f||f.on;
- const near=f&&f.near>0?f.near:Math.min(700,Q.dist*.15);
- const far=f&&f.far>0?f.far:Q.dist*.92;
- uniforms.uFogNear.value=on?near:1e8;
- uniforms.uFogFar.value=on?Math.max(far,near+1):2e8;
- const hex=f&&/^#[0-9a-f]{6}$/i.test(f.color)?f.color:"#9dc7e1";
- scene.background.set(hex);
- uniforms.uFogColor.value.set(parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255);
+ waterRenderer.applyFog(Q.dist);
 }
 
 function applyEnvironment(c){
- const w=c.water;
- const on=!!(w&&w.on);
- seaLevel=on?w.level:-1e9;
- waterMesh.visible=on;
- if(on){
-  waterU.uSea.value=w.level;
-  waterU.uClarity.value=w.clarity;
-  waterU.uWave.value=w.wave;
-  waterU.uWaveScale.value=w.wscale;
-  waterU.uWaveSpeed.value=w.wspeed;
-  waterU.uGlint.value=w.glint;
-  waterU.uFoam.value=w.foam;
-  waterU.uOpacity.value=w.opacity;
-  waterU.uShore.value=w.shore;
-  waterU.uFade.value=w.fade;
-  waterU.uWaterShallow.value.set(w.shallow[0],w.shallow[1],w.shallow[2]);
-  waterU.uWaterDeep.value.set(w.deep[0],w.deep[1],w.deep[2]);
- }
- curFog=c.fog||null;
- applyFog();
+ waterRenderer.applyEnvironment(c,Q.dist);
 }
 
 function installCompiled(c,rebuild){
@@ -357,7 +297,7 @@ function installCompiled(c,rebuild){
  terrainFragmentShader=terrainFragmentTemplate.replace("__NOISE__",()=>NOISE_GLSL).replace("__GRAPH_COLOR__",()=>c.glColor);
  for(let i=0;i<8;i++)uniforms["uAsset"+i].value=i<c.assets.length?assetTexture(c.assets[i]):fallbackTex;
  baseCache.fill(NaN);
- rebuildWater(c);
+ waterRenderer.rebuild(c);
  applyEnvironment(c);
  if(rebuild)buildClipmap();
 }
@@ -550,7 +490,7 @@ function buildClipmap(){
 
  // Туман полностью скрывает край террейна на заданной дальности.
  applyFog();
- waterMesh.scale.set(Q.dist*1.3,1,Q.dist*1.3);
+ waterRenderer.setScale(Q.dist);
 
  camera.far=Q.dist*1.25+300;
  camera.updateProjectionMatrix();
@@ -568,7 +508,7 @@ function updateClipmaps(){
 
  clipmapLayout.update(cx,camera.position.y,cz,groundHeight(cx,cz));
  uniforms.uAlt.value=clipmapLayout.altitude;
- waterMesh.position.set(cx,waterU.uSea.value,cz);
+ waterRenderer.setPosition(cx,cz);
 
  // Позиции и видимость берутся из переиспользуемого буфера ClipmapLayout.
  let tileIndex=0;
@@ -752,7 +692,7 @@ let deltaLast=0;
 
 // Загрузка на GPU не чаще ~30 раз в секунду.
 function flushDelta(now){
- waterU.uTime.value=now*.001;
+ waterRenderer.updateTime(now);
  if(deltaDirty&&now-deltaLast>33){
   deltaTexture.needsUpdate=true;
   deltaDirty=false;
@@ -932,7 +872,7 @@ const cameraInput = new CameraInputAdapter(
 
 
 function updateMovement(dt){
- cameraController.update(dt,seaLevel,groundHeight);
+ cameraController.update(dt,waterRenderer.seaLevel,groundHeight);
 }
 
 // TERRAIN RAYCAST
@@ -2227,6 +2167,7 @@ console.info("Physics uses the same triangles as the LOD0 mesh");
 console.info("V: free camera | T: triangle wireframe (color = LOD) | G: LOD cell grid");
 
 function disposeRuntimeResources(){
+ waterRenderer.dispose();
  cameraInput.dispose();
 
  const textures=[macroTexture,detailTexture,deltaTexture,fallbackTex];

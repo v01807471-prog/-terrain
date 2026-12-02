@@ -204,3 +204,23 @@ TerrainApplication находится на стороне приложения/r
 
 
 Проверки первого выделения `TerrainScene`: 14 автоматических проверок контракта создания/resize/dispose. Полный CI [#441](https://github.com/v01807471-prog/-terrain/actions/runs/46590719837) успешно выполнил typecheck, все 193 проверки и production build. Реальный браузер/WebGL в этом этапе не запускался.
+
+
+## LegacyWaterRenderer основной страницы
+
+`src/engine/renderer/LegacyWaterRenderer.ts` владеет водной плоскостью основной страницы и не заменяет V2 `WaterRenderer.ts`, который используется physics-v2 demo.
+
+Модуль получает Three.js namespace, основную Scene, ссылку на общие terrain uniforms и исходники legacy water/noise GLSL. Он сохраняет прежнюю схему шейдера: шаблон fragment shader получает общий noise source и скомпилированную функцию высоты из Blueprint-графа. Terrain остаётся источником процедурной высоты; LegacyWaterRenderer только использует переданный GLSL-контракт и не вычисляет/не хранит данные Terrain.
+
+Сохранены:
+- все прежние water uniforms и значения по умолчанию;
+- параметры sea level, clarity, wave amplitude/scale/speed, glint, foam, opacity, shore и fade;
+- цвета мелкой/глубокой воды и прозрачный двухсторонний материал с `depthWrite=false`;
+- `renderOrder=10`, `frustumCulled=false`, исходная плоскость 2×2 и привязка её позиции к камере;
+- масштаб плоскости от текущего quality distance;
+- fog-граф, резервный цвет фона, диапазоны fog uniforms и связь с общими terrain uniforms;
+- время волн из кадрового времени приложения.
+
+Материал создаётся при первом применении графа и заменяется только при последующей компиляции графа. Обновление времени, позиции и масштаба меняет существующие uniforms/transform и не создаёт материал или геометрию каждый кадр. `dispose()` удаляет водную плоскость и освобождает принадлежащие ей геометрию/материал; затем TerrainScene освобождает остальные общие GPU-ресурсы.
+
+LegacyWaterRenderer находится на стороне renderer и не добавляет зависимости от камеры, Three.js или GPU в доменный Terrain.

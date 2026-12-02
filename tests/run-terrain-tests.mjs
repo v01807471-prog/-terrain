@@ -9,6 +9,7 @@ import { runCameraControllerSelfTests } from '../.test-dist/engine/renderer/Came
 import { runCameraInputAdapterSelfTests } from '../.test-dist/engine/renderer/CameraInputAdapter.selfTest.js';
 import { runTerrainApplicationSelfTests } from '../.test-dist/engine/renderer/TerrainApplication.selfTest.js';
 import { runTerrainSceneSelfTests } from '../.test-dist/engine/renderer/TerrainScene.selfTest.js';
+import { runLegacyWaterRendererSelfTests } from '../.test-dist/engine/renderer/LegacyWaterRenderer.selfTest.js';
 
 const suites = [
   ['Terrain и TerrainEditStore', runTerrainSelfTests()],
@@ -21,6 +22,7 @@ const suites = [
   ['Адаптер ввода камеры', runCameraInputAdapterSelfTests()],
   ['Жизненный цикл TerrainApplication', runTerrainApplicationSelfTests()],
   ['Создание сцены и GPU-ресурсы', runTerrainSceneSelfTests()],
+  ['Legacy-вода основной страницы', runLegacyWaterRendererSelfTests()],
   ['Физический прототип', runTerrainPhysicsSelfTests()]
 ];
 let total = 0;

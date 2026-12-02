@@ -23,6 +23,7 @@
     "src/engine/renderer/CameraController.selfTest.ts",
     "src/engine/renderer/CameraInputAdapter.selfTest.ts",
     "src/engine/renderer/TerrainApplication.selfTest.ts",
-    "src/engine/renderer/TerrainScene.selfTest.ts"
+    "src/engine/renderer/TerrainScene.selfTest.ts",
+    "src/engine/renderer/LegacyWaterRenderer.selfTest.ts"
   ]
 }
