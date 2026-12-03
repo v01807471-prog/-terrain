@@ -119,3 +119,10 @@ TerrainApplication.selfTest.ts проверяет:
 
 
 Добавлено 15 проверок `LegacyWaterRenderer`; общий набор проекта увеличен с 193 до 208. CI [#444](https://github.com/v01807471-prog/-terrain/actions/runs/46822989761) на HEAD `16ae4a81502e211386c1bfe7cbddc0e5c2b3f136` успешно выполнил установку зависимостей, TypeScript typecheck, `npm test` и production build. Браузерный/WebGL-тест воды не выполнялся.
+
+
+## Проверка подключения TerrainUpdateQueue к V2 renderer
+
+Последнее изменение подключает `TerrainUpdateQueue` к `TerrainRenderer`: события Terrain ставятся в очередь без создания геометрии внутри callback, а в начале `update()` выдаётся не более восьми областей с приоритетом ближайших. Существующие проверки `TerrainUpdateQueue` продолжают выполняться через `npm test`.
+
+Для коммита `741481ea18b935145ca8b3eca64cd54f419d5d36` GitHub Actions run [#47051358363](https://github.com/v01807471-prog/-terrain/actions/runs/47051358363) завершился успешно: TypeScript typecheck, автоматические тесты и production build. Набор остаётся 208 проверок; новых тестов связки `TerrainRenderer` с очередью в этом этапе не добавлено. Браузерный и реальный WebGL-прогон не выполнялись.
