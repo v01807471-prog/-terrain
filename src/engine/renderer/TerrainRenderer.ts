@@ -3,6 +3,7 @@ import terrainVertexShader from './shaders/terrain.vert.glsl?raw';
 import terrainFragmentShader from './shaders/terrain.frag.glsl?raw';
 import wireFragmentShader from './shaders/wire.frag.glsl?raw';
 import type { Terrain } from '../terrain/Terrain.js';
+import { TerrainUpdateQueue } from '../terrain/TerrainUpdateQueue.js';
 import type { TerrainBounds } from '../terrain/types.js';
 import type { TerrainBlueprint } from '../blueprint/types.js';
 import { BUILTIN_TEXTURE_ASSETS, createBuiltinTextureAsync } from '../textures/assets.js';
@@ -53,6 +54,7 @@ export class TerrainRenderer {
     uSunDirection: { value: THREE.Vector3 };
     uSunIntensity: { value: number };
   };
+  private readonly updateQueue = new TerrainUpdateQueue({ maxRegionsPerDrain: 8 });
   private readonly unsubscribe: () => void;
   private showWireframe: boolean;
   private readonly terrain: Terrain;
@@ -109,15 +111,9 @@ export class TerrainRenderer {
     this.scene.add(this.fallbackPlanet);
     this.scene.add(this.group);
     this.scene.add(this.localEditGroup);
-    this.unsubscribe = terrain.subscribeChanges((change) => {
-      const b = change.bounds;
-      if (!Number.isFinite(b.minX + b.minZ + b.maxX + b.maxZ)) {
-        if (terrain.edits.allocatedChunkCount === 0) this.clearLocalEditPatches();
-        else this.rebuildLocalEditPatches();
-        return;
-      }
-      this.addOrMergeEditRegion(b);
-    });
+    // Изменения Terrain накапливаются вне callback и применяются порциями
+    // в update(), чтобы несколько мазков за кадр не пересоздавали overlay многократно.
+    this.unsubscribe = this.updateQueue.connect(terrain);
   }
 
   /** Hides only the generated procedural surface; Terrain and physics stay active. */
@@ -140,7 +136,7 @@ export class TerrainRenderer {
     this.editRegions.length = 0;
   }
 
-  private addOrMergeEditRegion(bounds: TerrainBounds): void {
+  private addOrMergeEditRegion(bounds: TerrainBounds, rebuild = true): void {
     let merged = { ...bounds };
     let changed = true;
     while (changed) {
@@ -158,7 +154,30 @@ export class TerrainRenderer {
       }
     }
     this.editRegions.push(merged);
-    this.rebuildLocalEditPatches();
+    if (rebuild) this.rebuildLocalEditPatches();
+  }
+
+  private flushTerrainChanges(): void {
+    const changes = this.updateQueue.drain({
+      maxRegions: 8,
+      priority: { x: this.uniforms.uCamera.value.x, z: this.uniforms.uCamera.value.y }
+    });
+    if (changes.length === 0) return;
+
+    let rebuild = false;
+    for (const change of changes) {
+      const bounds = change.bounds;
+      if (!Number.isFinite(bounds.minX + bounds.minZ + bounds.maxX + bounds.maxZ)) {
+        if (this.terrain.edits.allocatedChunkCount === 0) this.clearLocalEditPatches();
+        else this.rebuildLocalEditPatches();
+        return;
+      }
+      this.addOrMergeEditRegion(bounds, false);
+      rebuild = true;
+    }
+
+    // Перестраиваем overlay один раз на порцию, а не один раз на событие.
+    if (rebuild) this.rebuildLocalEditPatches();
   }
 
   private rebuildLocalEditPatches(): void {
@@ -262,6 +281,7 @@ export class TerrainRenderer {
   }
 
   update(camera: THREE.Camera): { visibleTiles: number; totalTiles: number; readyTiles: number; queuedTiles: number; altitude: number; horizonDistance: number; lodScale: number; horizonScale: number; fogScale: number } {
+    this.flushTerrainChanges();
     camera.updateMatrixWorld(true);
     const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
