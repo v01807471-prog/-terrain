@@ -165,15 +165,23 @@ export class TerrainRenderer {
     if (changes.length === 0) return;
 
     let rebuild = false;
+    let fullRebuild = false;
     for (const change of changes) {
       const bounds = change.bounds;
       if (!Number.isFinite(bounds.minX + bounds.minZ + bounds.maxX + bounds.maxZ)) {
-        if (this.terrain.edits.allocatedChunkCount === 0) this.clearLocalEditPatches();
-        else this.rebuildLocalEditPatches();
-        return;
+        fullRebuild = true;
+        continue;
       }
       this.addOrMergeEditRegion(bounds, false);
       rebuild = true;
+    }
+
+    // Событие сброса охватывает весь store; не теряем остальные события
+    // из уже извлечённой порции и выполняем только одну полную синхронизацию.
+    if (fullRebuild) {
+      if (this.terrain.edits.allocatedChunkCount === 0) this.clearLocalEditPatches();
+      else this.rebuildLocalEditPatches();
+      return;
     }
 
     // Перестраиваем overlay один раз на порцию, а не один раз на событие.
