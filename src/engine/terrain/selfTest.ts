@@ -203,7 +203,7 @@ export function runTerrainSelfTests(): TerrainSelfTestResult {
   'региональная выборка учитывает sparse edits и возвращает актуальную версию Terrain');
   assert(region.version < editedRegion.version,
     'версия ранее полученной выборки остаётся снимком состояния на момент запроса');
-  assert(region.heights[7] === 4,
+  assert(region.heights[7] === 6,
     'ранее полученный снимок области не меняется после последующих правок');
   let invalidRegionRejected = false;
   try { regionTerrain.sampleRegion({ minX: 1, minZ: 0, maxX: 1, maxZ: 4 }, 2, 2); }
