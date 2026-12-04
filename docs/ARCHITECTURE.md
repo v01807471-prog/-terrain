@@ -25,6 +25,7 @@ Terrain не зависит от Three.js и рендеринга. Целева�
 - `getBaseHeight(x, z)` — только процедурная высота;
 - `sampleGround(x, z, cellSize)` — высота и нормаль фактической треугольной поверхности сетки;
 - `sampleSurface(x, z)`, `getNormal(...)` и `getSlope(...)` — локальные характеристики поверхности;
+- `sampleRegion(bounds, columns, rows)` — ограниченная равномерная выборка высот в `Float32Array`, включая границы области, число отсчётов по осям и `dataVersion` снимка; метод вычисляет только запрошенную сетку и не создаёт постоянную heightmap;
 - `applyEdit(...)` и `subscribeChanges(...)` — локальная правка и версионированные события.
 
 Планируемые запросы: `sampleRegion(...)`, `getCollisionData(...)`, `getShaderConfig()` и `getEditRegion(...)`. Они пока не являются частью публичного API.
