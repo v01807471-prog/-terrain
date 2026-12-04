@@ -1,7 +1,7 @@
 import { compileGraph } from '../graph/compiler.js';
 import { fbmXZ } from '../math/noise.js';
 import { TerrainEditStore } from './TerrainEditStore.js';
-import type { TerrainChange, TerrainConfig, TerrainSample, Vector3Like } from './types.js';
+import type { TerrainChange, TerrainConfig, TerrainSample, TerrainRegionSample, TerrainBounds, Vector3Like } from './types.js';
 
 type HeightFunction = (x: number, z: number) => number;
 type TerrainListener = (change: TerrainChange) => void;
@@ -106,6 +106,39 @@ export class Terrain {
     const length = Math.hypot(dx, 1, dz);
     const normal = { x: -dx / length, y: 1 / length, z: -dz / length };
     return { height, normal, slope: 1 - normal.y };
+  }
+
+  /** Выбирает только запрошенный прямоугольник; весь мир или heightmap не материализуются. */
+  sampleRegion(bounds: TerrainBounds, columns: number, rows: number): TerrainRegionSample {
+    const { minX, minZ, maxX, maxZ } = bounds;
+    if (![minX, minZ, maxX, maxZ].every(Number.isFinite)
+      || !(maxX > minX) || !(maxZ > minZ)) {
+      throw new Error('Границы Terrain должны быть конечными и иметь положительную площадь');
+    }
+    if (!Number.isInteger(columns) || !Number.isInteger(rows)
+      || columns < 2 || rows < 2 || columns * rows > 1_048_576) {
+      throw new Error('Разрешение области должно быть целым, не меньше 2 и не больше 1048576 отсчётов');
+    }
+
+    const stepX = (maxX - minX) / (columns - 1);
+    const stepZ = (maxZ - minZ) / (rows - 1);
+    const heights = new Float32Array(columns * rows);
+    for (let z = 0; z < rows; z++) {
+      const worldZ = minZ + z * stepZ;
+      for (let x = 0; x < columns; x++) {
+        heights[z * columns + x] = this.getHeight(minX + x * stepX, worldZ);
+      }
+    }
+
+    return {
+      bounds: { minX, minZ, maxX, maxZ },
+      columns,
+      rows,
+      stepX,
+      stepZ,
+      version: this.version,
+      heights
+    };
   }
 
   getGroundHeight(x: number, z: number, cellSize = 1): number {
