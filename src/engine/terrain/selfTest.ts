@@ -186,5 +186,33 @@ export function runTerrainSelfTests(): TerrainSelfTestResult {
   assert(near(plane.getSlope(0.25, 0.5), 1 - 1 / normalLength),
     'уклон согласован с нормалью поверхности');
 
+  const regionTerrain = new Terrain((x, z) => x + z * 2, { editCellSize: 1, editChunkSize: 8 });
+  const regionBounds = { minX: -2, minZ: 1, maxX: 2, maxZ: 5 };
+  const region = regionTerrain.sampleRegion(regionBounds, 5, 3);
+  assert(region.columns === 5 && region.rows === 3 && region.heights.length === 15,
+    'выборка области возвращает заданную сетку без дополнительных отсчётов');
+  assert(near(region.stepX, 1) && near(region.stepZ, 2),
+    'выборка области равномерно распределяет отсчёты между границами');
+  assert(near(region.heights[0], 0) && near(region.heights[4], 4)
+    && near(region.heights[10], 8) && near(region.heights[14], 12),
+  'выборка области включает точные углы прямоугольника в row-major порядке');
+  regionTerrain.applyEdit(0, 3, 1.5, 4);
+  const editedRegion = regionTerrain.sampleRegion(regionBounds, 5, 3);
+  assert(editedRegion.version === regionTerrain.dataVersion
+    && editedRegion.heights[7] > region.heights[7],
+  'региональная выборка учитывает sparse edits и возвращает актуальную версию Terrain');
+  assert(region.version < editedRegion.version,
+    'версия ранее полученной выборки остаётся снимком состояния на момент запроса');
+  assert(region.heights[7] === 4,
+    'ранее полученный снимок области не меняется после последующих правок');
+  let invalidRegionRejected = false;
+  try { regionTerrain.sampleRegion({ minX: 1, minZ: 0, maxX: 1, maxZ: 4 }, 2, 2); }
+  catch { invalidRegionRejected = true; }
+  assert(invalidRegionRejected, 'выборка отклоняет область нулевой ширины');
+  let oversizedRegionRejected = false;
+  try { regionTerrain.sampleRegion(regionBounds, 2048, 2048); }
+  catch { oversizedRegionRejected = true; }
+  assert(oversizedRegionRejected, 'выборка ограничивает размер временного буфера и отклоняет чрезмерное разрешение');
+
   return { passed };
 }
