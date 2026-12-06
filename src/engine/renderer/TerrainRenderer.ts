@@ -368,7 +368,8 @@ export class TerrainRenderer {
 
   dispose(): void {
     this.unsubscribe();
-    this.clearLocalEditPatches();
+    this.localEditPatches.dispose();
+    this.editRegions.length = 0;
     this.scene.remove(this.localEditGroup);
     this.scene.remove(this.fallbackPlanet);
     this.fallbackPlanet.geometry.dispose();
