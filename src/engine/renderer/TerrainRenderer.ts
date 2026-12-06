@@ -8,6 +8,7 @@ import type { TerrainBounds } from '../terrain/types.js';
 import type { TerrainBlueprint } from '../blueprint/types.js';
 import { BUILTIN_TEXTURE_ASSETS, createBuiltinTextureAsync } from '../textures/assets.js';
 import { DOME_RADIUS } from '../terrain/DomeProjection.js';
+import { LocalEditPatchPool } from './LocalEditPatchPool.js';
 
 export interface TerrainClipmapOptions {
   levels?: number;
@@ -22,6 +23,7 @@ export class TerrainRenderer {
   private readonly localEditGroup = new THREE.Group();
   private readonly localEditMaterial = new THREE.MeshStandardMaterial({ color: '#78845b', roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide });
   private readonly editRegions: TerrainBounds[] = [];
+  private readonly localEditPatches: LocalEditPatchPool;
   readonly levels: number;
   readonly gridSize: number;
   readonly tileSize: number;
@@ -79,6 +81,7 @@ export class TerrainRenderer {
     options: TerrainClipmapOptions = {}
   ) {
     this.terrain = terrain;
+    this.localEditPatches = new LocalEditPatchPool(this.localEditGroup, this.localEditMaterial, terrain);
     this.baseFogNear = blueprint.fogNear;
     this.baseFogFar = blueprint.fogFar;
     this.levels = options.levels ?? 20;
@@ -128,11 +131,7 @@ export class TerrainRenderer {
   }
 
   private clearLocalEditPatches(): void {
-    for (const child of [...this.localEditGroup.children]) {
-      const mesh = child as THREE.Mesh;
-      this.localEditGroup.remove(mesh);
-      (mesh.geometry as THREE.BufferGeometry).dispose();
-    }
+    this.localEditPatches.sync([]);
     this.editRegions.length = 0;
   }
 
@@ -189,47 +188,7 @@ export class TerrainRenderer {
   }
 
   private rebuildLocalEditPatches(): void {
-    for (const child of [...this.localEditGroup.children]) {
-      const mesh = child as THREE.Mesh;
-      this.localEditGroup.remove(mesh);
-      (mesh.geometry as THREE.BufferGeometry).dispose();
-    }
-    for (const bounds of this.editRegions) {
-      const geometry = this.createLocalEditGeometry(bounds);
-      const mesh = new THREE.Mesh(geometry, this.localEditMaterial);
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 2;
-      this.localEditGroup.add(mesh);
-    }
-  }
-
-  private createLocalEditGeometry(bounds: TerrainBounds): THREE.BufferGeometry {
-    const intervalsX = Math.max(1, Math.min(128, Math.ceil((bounds.maxX - bounds.minX) / this.terrain.config.editCellSize)));
-    const intervalsZ = Math.max(1, Math.min(128, Math.ceil((bounds.maxZ - bounds.minZ) / this.terrain.config.editCellSize)));
-    const width = bounds.maxX - bounds.minX;
-    const depth = bounds.maxZ - bounds.minZ;
-    const positions = new Float32Array((intervalsX + 1) * (intervalsZ + 1) * 3);
-    const indices: number[] = [];
-    for (let z = 0; z <= intervalsZ; z++) {
-      for (let x = 0; x <= intervalsX; x++) {
-        const wx = bounds.minX + width * x / intervalsX;
-        const wz = bounds.minZ + depth * z / intervalsZ;
-        const i = (z * (intervalsX + 1) + x) * 3;
-        positions[i] = wx;
-        positions[i + 1] = this.terrain.getHeight(wx, wz);
-        positions[i + 2] = wz;
-      }
-    }
-    for (let z = 0; z < intervalsZ; z++) for (let x = 0; x < intervalsX; x++) {
-      const a = z * (intervalsX + 1) + x;
-      const b = a + 1, c = a + intervalsX + 1, d = c + 1;
-      indices.push(a, c, b, b, c, d);
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    return geometry;
+    this.localEditPatches.sync(this.editRegions);
   }
 
   setWireframe(enabled: boolean): void {
