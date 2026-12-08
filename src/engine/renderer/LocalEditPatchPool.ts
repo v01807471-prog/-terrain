@@ -47,8 +47,9 @@ export class LocalEditPatchPool {
         this.group.add(mesh);
       }
 
-      if (slot.vertexCount !== vertexCount || slot.indexCount !== indexCount
-        || slot.intervalsX !== intervalsX || slot.intervalsZ !== intervalsZ) {
+      const topologyChanged = slot.vertexCount !== vertexCount || slot.indexCount !== indexCount
+        || slot.intervalsX !== intervalsX || slot.intervalsZ !== intervalsZ;
+      if (topologyChanged) {
         slot.geometry.dispose();
         slot.geometry = new THREE.BufferGeometry();
         slot.mesh.geometry = slot.geometry;
@@ -72,7 +73,7 @@ export class LocalEditPatchPool {
       const positions = slot.geometry.getAttribute('position') as THREE.BufferAttribute;
       const sameBounds = slot.bounds.minX === bounds.minX && slot.bounds.minZ === bounds.minZ
         && slot.bounds.maxX === bounds.maxX && slot.bounds.maxZ === bounds.maxZ;
-      const canUpdatePartially = dirtyRegions !== undefined && sameBounds
+      const canUpdatePartially = dirtyRegions !== undefined && !topologyChanged && sameBounds
         && slot.vertexCount === vertexCount && slot.intervalsX === intervalsX && slot.intervalsZ === intervalsZ;
       let minColumn = 0, maxColumn = intervalsX, minRow = 0, maxRow = intervalsZ;
       if (canUpdatePartially) {
