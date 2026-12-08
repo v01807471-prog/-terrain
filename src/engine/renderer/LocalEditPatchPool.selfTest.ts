@@ -24,11 +24,20 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   assert(initialY === 2, 'в геометрию записывается высота Terrain');
 
   heightOffset = 7;
-  pool.sync([bounds]);
+  const untouchedHeight = position.getY(geometry.getAttribute('position').count - 1);
+  pool.sync([bounds], [{ minX: 0, minZ: 0, maxX: 1, maxZ: 1 }]);
   assert(group.children[0] === mesh && mesh.geometry === geometry,
-    'повторное обновление сохраняет Mesh и BufferGeometry');
+    'частичное обновление сохраняет Mesh и BufferGeometry');
   assert(position.getY(0) === 7 && position.version > 0,
-    'повторное обновление записывает только новые значения в существующий атрибут');
+    'частичное обновление записывает новые высоты в существующий атрибут');
+  assert(position.getY(position.count - 1) === untouchedHeight,
+    'вершины вне dirty-области не пересчитываются на CPU');
+  const uploadedComponents = position.updateRanges.reduce((sum, range) => sum + range.count, 0);
+  assert(uploadedComponents > 0 && uploadedComponents < position.array.length,
+    'GPU получает построчные диапазоны позиций вместо полного атрибута');
+  const normal = geometry.getAttribute('normal') as THREE.BufferAttribute;
+  assert(normal.version > 0 && normal.updateRanges.length === 0,
+    'нормали пока загружаются целиком после корректного полного пересчёта');
 
   pool.sync([]);
   assert(pool.activeCount === 0 && pool.allocatedCount === 1 && !mesh.visible,
