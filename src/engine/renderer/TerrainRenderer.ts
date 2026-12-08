@@ -153,7 +153,7 @@ export class TerrainRenderer {
       }
     }
     this.editRegions.push(merged);
-    if (rebuild) this.rebuildLocalEditPatches();
+    if (rebuild) this.rebuildLocalEditPatches(dirtyBounds);
   }
 
   private flushTerrainChanges(): void {
@@ -165,6 +165,7 @@ export class TerrainRenderer {
 
     let rebuild = false;
     let fullRebuild = false;
+    const dirtyBounds: TerrainBounds[] = [];
     for (const change of changes) {
       const bounds = change.bounds;
       if (!Number.isFinite(bounds.minX + bounds.minZ + bounds.maxX + bounds.maxZ)) {
@@ -172,6 +173,7 @@ export class TerrainRenderer {
         continue;
       }
       this.addOrMergeEditRegion(bounds, false);
+      dirtyBounds.push({ ...bounds });
       rebuild = true;
     }
 
@@ -187,8 +189,8 @@ export class TerrainRenderer {
     if (rebuild) this.rebuildLocalEditPatches();
   }
 
-  private rebuildLocalEditPatches(): void {
-    this.localEditPatches.sync(this.editRegions);
+  private rebuildLocalEditPatches(dirtyBounds?: readonly TerrainBounds[]): void {
+    this.localEditPatches.sync(this.editRegions, dirtyBounds);
   }
 
   setWireframe(enabled: boolean): void {
