@@ -74,6 +74,7 @@ export class LocalEditPatchPool {
       const sameBounds = slot.bounds.minX === bounds.minX && slot.bounds.minZ === bounds.minZ
         && slot.bounds.maxX === bounds.maxX && slot.bounds.maxZ === bounds.maxZ;
       const canUpdatePartially = dirtyRegions !== undefined && !topologyChanged && sameBounds
+        && bounds.maxX > bounds.minX && bounds.maxZ > bounds.minZ
         && slot.vertexCount === vertexCount && slot.intervalsX === intervalsX && slot.intervalsZ === intervalsZ;
       let minColumn = 0, maxColumn = intervalsX, minRow = 0, maxRow = intervalsZ;
       if (canUpdatePartially) {
