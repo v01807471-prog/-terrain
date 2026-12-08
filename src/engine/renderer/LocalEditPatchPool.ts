@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Terrain } from '../terrain/Terrain.js';
 import type { TerrainBounds } from '../terrain/types.js';
+import { addGridAttributeUpdateRanges } from './GridUpdateRanges.js';
 
 interface PatchSlot {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -9,6 +10,7 @@ interface PatchSlot {
   indexCount: number;
   intervalsX: number;
   intervalsZ: number;
+  bounds: TerrainBounds;
 }
 
 /**
@@ -24,7 +26,7 @@ export class LocalEditPatchPool {
     private readonly terrain: Terrain
   ) {}
 
-  sync(regions: readonly TerrainBounds[]): void {
+  sync(regions: readonly TerrainBounds[], dirtyRegions?: readonly TerrainBounds[]): void {
     for (let index = 0; index < regions.length; index++) {
       const bounds = regions[index];
       const intervalsX = Math.max(1, Math.min(128,
@@ -40,7 +42,7 @@ export class LocalEditPatchPool {
         const mesh = new THREE.Mesh(geometry, this.material);
         mesh.frustumCulled = false;
         mesh.renderOrder = 2;
-        slot = { mesh, geometry, vertexCount: 0, indexCount: 0, intervalsX: 0, intervalsZ: 0 };
+        slot = { mesh, geometry, vertexCount: 0, indexCount: 0, intervalsX: 0, intervalsZ: 0, bounds: { ...bounds } };
         this.slots.push(slot);
         this.group.add(mesh);
       }
@@ -54,6 +56,7 @@ export class LocalEditPatchPool {
         slot.indexCount = indexCount;
         slot.intervalsX = intervalsX;
         slot.intervalsZ = intervalsZ;
+        slot.bounds = { ...bounds };
         slot.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertexCount * 3), 3));
         const indices = new Uint32Array(indexCount);
         let cursor = 0;
@@ -67,16 +70,55 @@ export class LocalEditPatchPool {
       }
 
       const positions = slot.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const sameBounds = slot.bounds.minX === bounds.minX && slot.bounds.minZ === bounds.minZ
+        && slot.bounds.maxX === bounds.maxX && slot.bounds.maxZ === bounds.maxZ;
+      const canUpdatePartially = dirtyRegions !== undefined && sameBounds
+        && slot.vertexCount === vertexCount && slot.intervalsX === intervalsX && slot.intervalsZ === intervalsZ;
+      let minColumn = 0, maxColumn = intervalsX, minRow = 0, maxRow = intervalsZ;
+      if (canUpdatePartially) {
+        const touched = dirtyRegions!.filter(region =>
+          region.maxX >= bounds.minX && region.minX <= bounds.maxX
+          && region.maxZ >= bounds.minZ && region.minZ <= bounds.maxZ);
+        if (touched.length === 0) {
+          slot.mesh.visible = true;
+          continue;
+        }
+        const width = bounds.maxX - bounds.minX;
+        const depth = bounds.maxZ - bounds.minZ;
+        minColumn = intervalsX;
+        maxColumn = 0;
+        minRow = intervalsZ;
+        maxRow = 0;
+        for (const region of touched) {
+          minColumn = Math.min(minColumn, Math.floor((Math.max(bounds.minX, region.minX) - bounds.minX) / width * intervalsX));
+          maxColumn = Math.max(maxColumn, Math.ceil((Math.min(bounds.maxX, region.maxX) - bounds.minX) / width * intervalsX));
+          minRow = Math.min(minRow, Math.floor((Math.max(bounds.minZ, region.minZ) - bounds.minZ) / depth * intervalsZ));
+          maxRow = Math.max(maxRow, Math.ceil((Math.min(bounds.maxZ, region.maxZ) - bounds.minZ) / depth * intervalsZ));
+        }
+        // Один соседний ряд/столбец нужен для корректных нормалей у границы правки.
+        minColumn = Math.max(0, minColumn - 1);
+        maxColumn = Math.min(intervalsX, maxColumn + 1);
+        minRow = Math.max(0, minRow - 1);
+        maxRow = Math.min(intervalsZ, maxRow + 1);
+        positions.clearUpdateRanges();
+        addGridAttributeUpdateRanges(positions, intervalsX + 1, intervalsZ + 1,
+          minColumn, minRow, maxColumn, maxRow, 3);
+      } else {
+        positions.clearUpdateRanges();
+        slot.bounds = { ...bounds };
+      }
       const width = bounds.maxX - bounds.minX;
       const depth = bounds.maxZ - bounds.minZ;
-      for (let z = 0; z <= intervalsZ; z++) {
+      for (let z = minRow; z <= maxRow; z++) {
         const wz = bounds.minZ + depth * z / intervalsZ;
-        for (let x = 0; x <= intervalsX; x++) {
+        for (let x = minColumn; x <= maxColumn; x++) {
           const wx = bounds.minX + width * x / intervalsX;
           positions.setXYZ(z * (intervalsX + 1) + x, wx, this.terrain.getHeight(wx, wz), wz);
         }
       }
       positions.needsUpdate = true;
+      // Нормали пока пересчитываются целиком: computeVertexNormals() зависит от
+      // соседних треугольников, а частичный пересчёт будет выделен отдельно.
       slot.geometry.computeVertexNormals();
       slot.geometry.computeBoundingBox();
       slot.geometry.computeBoundingSphere();
