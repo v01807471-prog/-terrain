@@ -153,7 +153,7 @@ export class TerrainRenderer {
       }
     }
     this.editRegions.push(merged);
-    if (rebuild) this.rebuildLocalEditPatches(dirtyBounds);
+    if (rebuild) this.rebuildLocalEditPatches();
   }
 
   private flushTerrainChanges(): void {
@@ -186,7 +186,7 @@ export class TerrainRenderer {
     }
 
     // Перестраиваем overlay один раз на порцию, а не один раз на событие.
-    if (rebuild) this.rebuildLocalEditPatches();
+    if (rebuild) this.rebuildLocalEditPatches(dirtyBounds);
   }
 
   private rebuildLocalEditPatches(dirtyBounds?: readonly TerrainBounds[]): void {
