@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Terrain } from '../terrain/Terrain.js';
 import { LocalEditPatchPool } from './LocalEditPatchPool.js';
+import { updateGridVertexNormals } from './GridVertexNormals.js';
 
 export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   const passed: string[] = [];
@@ -36,8 +37,21 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   assert(uploadedComponents > 0 && uploadedComponents < position.array.length,
     'GPU получает построчные диапазоны позиций вместо полного атрибута');
   const normal = geometry.getAttribute('normal') as THREE.BufferAttribute;
-  assert(normal.version > 0 && normal.updateRanges.length === 0,
-    'нормали пока загружаются целиком после корректного полного пересчёта');
+  assert(normal.version > 0 && normal.updateRanges.length > 0
+    && normal.updateRanges.reduce((sum, range) => sum + range.count, 0) < normal.array.length,
+    'нормали пересчитываются и загружаются только в локальной области с соседними ячейками');
+
+  const testPositions = new Float32Array([
+    0, 0, 0, 1, 0, 0, 2, 0, 0,
+    0, 0, 1, 1, 1, 1, 2, 0, 1,
+    0, 0, 2, 1, 0, 2, 2, 0, 2
+  ]);
+  const testNormals = new Float32Array(27);
+  const updatedNormals = updateGridVertexNormals(testPositions, testNormals, 3, 3, 1, 1, 1, 1);
+  assert(updatedNormals === 1 && testNormals[13] > 0,
+    'локальная нормаль учитывает все соседние треугольники и направлена вверх');
+  assert(updateGridVertexNormals(testPositions, testNormals, 3, 3, 2, 2, 0, 0) === 0,
+    'обратный диапазон не изменяет нормали');
 
   pool.sync([]);
   assert(pool.activeCount === 0 && pool.allocatedCount === 1 && !mesh.visible,
