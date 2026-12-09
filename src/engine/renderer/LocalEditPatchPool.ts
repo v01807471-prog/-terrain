@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Terrain } from '../terrain/Terrain.js';
 import type { TerrainBounds } from '../terrain/types.js';
 import { addGridAttributeUpdateRanges } from './GridUpdateRanges.js';
+import { updateGridVertexNormals } from './GridVertexNormals.js';
 
 interface PatchSlot {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -119,9 +120,17 @@ export class LocalEditPatchPool {
         }
       }
       positions.needsUpdate = true;
-      // Нормали пока пересчитываются целиком: computeVertexNormals() зависит от
-      // соседних треугольников, а частичный пересчёт будет выделен отдельно.
-      slot.geometry.computeVertexNormals();
+      if (canUpdatePartially) {
+        const normals = slot.geometry.getAttribute('normal') as THREE.BufferAttribute;
+        updateGridVertexNormals(positions.array, normals.array, intervalsX + 1, intervalsZ + 1,
+          minColumn, minRow, maxColumn, maxRow);
+        normals.clearUpdateRanges();
+        addGridAttributeUpdateRanges(normals, intervalsX + 1, intervalsZ + 1,
+          minColumn, minRow, maxColumn, maxRow, 3);
+        normals.needsUpdate = true;
+      } else {
+        slot.geometry.computeVertexNormals();
+      }
       slot.geometry.computeBoundingBox();
       slot.geometry.computeBoundingSphere();
       slot.mesh.visible = true;
