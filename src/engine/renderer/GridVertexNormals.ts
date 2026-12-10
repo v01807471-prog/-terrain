@@ -21,38 +21,37 @@ export function updateGridVertexNormals(
   const z1 = Math.max(0, Math.min(rows - 1, Math.floor(maxRow)));
   if (x1 < x0 || z1 < z0) return 0;
 
-  const px = (i: number) => positions[i * 3];
-  const py = (i: number) => positions[i * 3 + 1];
-  const pz = (i: number) => positions[i * 3 + 2];
-  const cross = (a: number, b: number, c: number): [number, number, number] => {
+  const px = (vertex: number) => positions[vertex * 3];
+  const py = (vertex: number) => positions[vertex * 3 + 1];
+  const pz = (vertex: number) => positions[vertex * 3 + 2];
+  const addTriangle = (
+    a: number, b: number, c: number, vertex: number,
+    sum: { x: number; y: number; z: number }
+  ): void => {
+    if (vertex !== a && vertex !== b && vertex !== c) return;
     const abx = px(b) - px(a), aby = py(b) - py(a), abz = pz(b) - pz(a);
     const acx = px(c) - px(a), acy = py(c) - py(a), acz = pz(c) - pz(a);
-    return [aby * acz - abz * acy, abz * acx - abx * acz, abx * acy - aby * acx];
-  };
-  const write = (vertex: number, nx: number, ny: number, nz: number): void => {
-    const length = Math.hypot(nx, ny, nz) || 1;
-    normals[vertex * 3] = nx / length;
-    normals[vertex * 3 + 1] = ny / length;
-    normals[vertex * 3 + 2] = nz / length;
+    sum.x += aby * acz - abz * acy;
+    sum.y += abz * acx - abx * acz;
+    sum.z += abx * acy - aby * acx;
   };
 
   let updated = 0;
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     const vertex = z * columns + x;
-    let nx = 0, ny = 0, nz = 0;
+    const sum = { x: 0, y: 0, z: 0 };
     for (let cellZ = Math.max(0, z - 1); cellZ <= Math.min(rows - 2, z); cellZ++) {
       for (let cellX = Math.max(0, x - 1); cellX <= Math.min(columns - 2, x); cellX++) {
         const a = cellZ * columns + cellX;
         const b = a + 1, c = a + columns, d = c + 1;
-        const triangles = [[a, c, b], [b, c, d]];
-        for (const triangle of triangles) {
-          if (!triangle.includes(vertex)) continue;
-          const normal = cross(triangle[0], triangle[1], triangle[2]);
-          nx += normal[0]; ny += normal[1]; nz += normal[2];
-        }
+        addTriangle(a, c, b, vertex, sum);
+        addTriangle(b, c, d, vertex, sum);
       }
     }
-    write(vertex, nx, ny, nz);
+    const length = Math.hypot(sum.x, sum.y, sum.z) || 1;
+    normals[vertex * 3] = sum.x / length;
+    normals[vertex * 3 + 1] = sum.y / length;
+    normals[vertex * 3 + 2] = sum.z / length;
     updated++;
   }
   return updated;

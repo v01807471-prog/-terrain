@@ -53,6 +53,23 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   assert(updateGridVertexNormals(testPositions, testNormals, 3, 3, 2, 2, 0, 0) === 0,
     'обратный диапазон не изменяет нормали');
 
+
+  const referenceGeometry = new THREE.BufferGeometry();
+  referenceGeometry.setAttribute('position', new THREE.BufferAttribute(testPositions.slice(), 3));
+  const referenceIndices: number[] = [];
+  for (let z = 0; z < 2; z++) for (let x = 0; x < 2; x++) {
+    const a = z * 3 + x, b = a + 1, c = a + 3, d = c + 1;
+    referenceIndices.push(a, c, b, b, c, d);
+  }
+  referenceGeometry.setIndex(referenceIndices);
+  referenceGeometry.computeVertexNormals();
+  const referenceNormals = referenceGeometry.getAttribute('normal') as THREE.BufferAttribute;
+  const fullNormals = new Float32Array(27);
+  assert(updateGridVertexNormals(testPositions, fullNormals, 3, 3, 0, 0, 2, 2) === 9
+    && fullNormals.every((value, index) => Math.abs(value - referenceNormals.array[index]) < 1e-6),
+    'полный результат локального алгоритма совпадает с нормалями BufferGeometry для той же триангуляции');
+  referenceGeometry.dispose();
+
   pool.sync([]);
   assert(pool.activeCount === 0 && pool.allocatedCount === 1 && !mesh.visible,
     'неиспользуемый патч скрывается, но остаётся в пуле');
