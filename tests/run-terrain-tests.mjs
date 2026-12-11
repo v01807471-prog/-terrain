@@ -12,6 +12,7 @@ import { runTerrainSceneSelfTests } from '../.test-dist/engine/renderer/TerrainS
 import { runLegacyWaterRendererSelfTests } from '../.test-dist/engine/renderer/LegacyWaterRenderer.selfTest.js';
 import { runLocalEditPatchPoolSelfTests } from '../.test-dist/engine/renderer/LocalEditPatchPool.selfTest.js';
 import { runGridUpdateRangeSelfTests } from '../.test-dist/engine/renderer/GridUpdateRanges.selfTest.js';
+import { runGridHeightBoundsSelfTests } from '../.test-dist/engine/renderer/GridHeightBounds.selfTest.js';
 
 const suites = [
   ['Terrain и TerrainEditStore', runTerrainSelfTests()],
@@ -27,6 +28,7 @@ const suites = [
   ['Legacy-вода основной страницы', runLegacyWaterRendererSelfTests()],
   ['Переиспользование локальных edit patches', runLocalEditPatchPoolSelfTests()],
   ['Диапазоны обновления атрибутов сетки', runGridUpdateRangeSelfTests()],
+  ['Обновление вертикальных границ сетки', runGridHeightBoundsSelfTests()],
   ['Физический прототип', runTerrainPhysicsSelfTests()]
 ];
 let total = 0;
