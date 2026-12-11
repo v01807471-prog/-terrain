@@ -26,6 +26,7 @@
     "src/engine/renderer/TerrainScene.selfTest.ts",
     "src/engine/renderer/LegacyWaterRenderer.selfTest.ts",
     "src/engine/renderer/LocalEditPatchPool.selfTest.ts",
-    "src/engine/renderer/GridUpdateRanges.selfTest.ts"
+    "src/engine/renderer/GridUpdateRanges.selfTest.ts",
+    "src/engine/renderer/GridHeightBounds.selfTest.ts"
   ]
 }
