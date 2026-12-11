@@ -3,6 +3,7 @@ import type { Terrain } from '../terrain/Terrain.js';
 import type { TerrainBounds } from '../terrain/types.js';
 import { addGridAttributeUpdateRanges } from './GridUpdateRanges.js';
 import { updateGridVertexNormals } from './GridVertexNormals.js';
+import { updateGridHeightBounds } from './GridHeightBounds.js';
 
 interface PatchSlot {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -112,11 +113,18 @@ export class LocalEditPatchPool {
       }
       const width = bounds.maxX - bounds.minX;
       const depth = bounds.maxZ - bounds.minZ;
+      const previousBox = canUpdatePartially ? slot.geometry.boundingBox : null;
+      let previousExtremaTouched = false;
       for (let z = minRow; z <= maxRow; z++) {
         const wz = bounds.minZ + depth * z / intervalsZ;
         for (let x = minColumn; x <= maxColumn; x++) {
           const wx = bounds.minX + width * x / intervalsX;
-          positions.setXYZ(z * (intervalsX + 1) + x, wx, this.terrain.getHeight(wx, wz), wz);
+          const vertexIndex = z * (intervalsX + 1) + x;
+          const previousY = positions.getY(vertexIndex);
+          if (previousBox && (previousY <= previousBox.min.y || previousY >= previousBox.max.y)) {
+            previousExtremaTouched = true;
+          }
+          positions.setXYZ(vertexIndex, wx, this.terrain.getHeight(wx, wz), wz);
         }
       }
       positions.needsUpdate = true;
@@ -131,8 +139,18 @@ export class LocalEditPatchPool {
       } else {
         slot.geometry.computeVertexNormals();
       }
-      slot.geometry.computeBoundingBox();
-      slot.geometry.computeBoundingSphere();
+      if (canUpdatePartially && previousBox) {
+        const vertical = updateGridHeightBounds(positions.array, intervalsX + 1, intervalsZ + 1,
+          { minY: previousBox.min.y, maxY: previousBox.max.y },
+          { minColumn, minRow, maxColumn, maxRow }, previousExtremaTouched);
+        previousBox.min.y = vertical.minY;
+        previousBox.max.y = vertical.maxY;
+        slot.geometry.boundingSphere ??= new THREE.Sphere();
+        slot.geometry.boundingSphere.setFromBox(previousBox);
+      } else {
+        slot.geometry.computeBoundingBox();
+        slot.geometry.computeBoundingSphere();
+      }
       slot.mesh.visible = true;
     }
 
