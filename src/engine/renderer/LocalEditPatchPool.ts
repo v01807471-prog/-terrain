@@ -146,7 +146,8 @@ export class LocalEditPatchPool {
         previousBox.min.y = vertical.minY;
         previousBox.max.y = vertical.maxY;
         slot.geometry.boundingSphere ??= new THREE.Sphere();
-        slot.geometry.boundingSphere.setFromBox(previousBox);
+        previousBox.getCenter(slot.geometry.boundingSphere.center);
+        slot.geometry.boundingSphere.radius = previousBox.getSize(new THREE.Vector3()).length() * 0.5;
       } else {
         slot.geometry.computeBoundingBox();
         slot.geometry.computeBoundingSphere();
