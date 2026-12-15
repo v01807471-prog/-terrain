@@ -4,6 +4,7 @@ import type { TerrainBounds } from '../terrain/types.js';
 import { addGridAttributeUpdateRanges } from './GridUpdateRanges.js';
 import { updateGridVertexNormals } from './GridVertexNormals.js';
 import { updateGridHeightBounds } from './GridHeightBounds.js';
+import { estimateUpdateRangeBytes } from './UpdateRangeBytes.js';
 
 interface PatchSlot {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -21,6 +22,10 @@ interface PatchSlot {
  */
 export class LocalEditPatchPool {
   private readonly slots: PatchSlot[] = [];
+  private lastSyncUploadBytes = 0;
+
+  /** Оценка байтов атрибутов, помеченных для загрузки в последнем sync(). */
+  get lastSyncBytes(): number { return this.lastSyncUploadBytes; }
 
   constructor(
     private readonly group: THREE.Group,
@@ -29,6 +34,7 @@ export class LocalEditPatchPool {
   ) {}
 
   sync(regions: readonly TerrainBounds[], dirtyRegions?: readonly TerrainBounds[]): void {
+    this.lastSyncUploadBytes = 0;
     for (let index = 0; index < regions.length; index++) {
       const bounds = regions[index];
       const intervalsX = Math.max(1, Math.min(128,
@@ -127,6 +133,7 @@ export class LocalEditPatchPool {
           positions.setXYZ(vertexIndex, wx, this.terrain.getHeight(wx, wz), wz);
         }
       }
+      this.lastSyncUploadBytes += estimateAttributeUploadBytes(positions);
       positions.needsUpdate = true;
       if (canUpdatePartially) {
         const normals = slot.geometry.getAttribute('normal') as THREE.BufferAttribute;
@@ -135,6 +142,7 @@ export class LocalEditPatchPool {
         normals.clearUpdateRanges();
         addGridAttributeUpdateRanges(normals, intervalsX + 1, intervalsZ + 1,
           minColumn, minRow, maxColumn, maxRow, 3);
+        this.lastSyncUploadBytes += estimateAttributeUploadBytes(normals);
         normals.needsUpdate = true;
       } else {
         slot.geometry.computeVertexNormals();
@@ -177,4 +185,15 @@ export class LocalEditPatchPool {
     }
     this.slots.length = 0;
   }
+}
+
+/** Оценивает именно диапазоны, помеченные для следующей загрузки Three.js. */
+function estimateAttributeUploadBytes(attribute: THREE.BufferAttribute): number {
+  const array = attribute.array;
+  if (attribute.updateRanges.length === 0) return array.byteLength;
+  return estimateUpdateRangeBytes(
+    attribute.updateRanges,
+    array.BYTES_PER_ELEMENT,
+    array.length
+  );
 }
