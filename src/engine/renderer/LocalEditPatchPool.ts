@@ -145,6 +145,8 @@ export class LocalEditPatchPool {
         this.lastSyncUploadBytes += estimateAttributeUploadBytes(normals);
         normals.needsUpdate = true;
       } else {
+        const normals = slot.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+        normals?.clearUpdateRanges();
         slot.geometry.computeVertexNormals();
       }
       if (canUpdatePartially && previousBox) {

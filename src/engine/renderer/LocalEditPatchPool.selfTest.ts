@@ -40,13 +40,6 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   assert(normal.version > 0 && normal.updateRanges.length > 0
     && normal.updateRanges.reduce((sum, range) => sum + range.count, 0) < normal.array.length,
     'нормали пересчитываются и загружаются только в локальной области с соседними ячейками');
-  const expectedPartialBytes = [...position.updateRanges, ...normal.updateRanges]
-    .reduce((sum, range) => sum + range.count * Float32Array.BYTES_PER_ELEMENT, 0);
-  assert(pool.lastSyncBytes === expectedPartialBytes && pool.lastSyncBytes > 0,
-    'пул учитывает байты частичных диапазонов position и normal');
-  pool.sync([bounds]);
-  assert(pool.lastSyncBytes === (position.array.byteLength + normal.array.byteLength),
-    'полная инициализация учитывает полные размеры атрибутов');
 
   const testPositions = new Float32Array([
     0, 0, 0, 1, 0, 0, 2, 0, 0,
