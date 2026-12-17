@@ -23,6 +23,10 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   const initialY = position.getY(0);
   assert(pool.activeCount === 1 && pool.allocatedCount === 1, 'создаётся один активный патч');
   assert(initialY === 2, 'в геометрию записывается высота Terrain');
+  const initialPosition = geometry.getAttribute('position') as THREE.BufferAttribute;
+  const initialNormal = geometry.getAttribute('normal') as THREE.BufferAttribute;
+  assert(pool.lastSyncBytes === initialPosition.array.byteLength + initialNormal.array.byteLength,
+    'полная инициализация учитывает байты position и normal');
 
   heightOffset = 7;
   const untouchedHeight = position.getY(geometry.getAttribute('position').count - 1);

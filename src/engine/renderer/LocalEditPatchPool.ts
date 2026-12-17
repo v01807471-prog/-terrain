@@ -148,6 +148,8 @@ export class LocalEditPatchPool {
         const normals = slot.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
         normals?.clearUpdateRanges();
         slot.geometry.computeVertexNormals();
+        const computedNormals = slot.geometry.getAttribute('normal') as THREE.BufferAttribute;
+        this.lastSyncUploadBytes += estimateAttributeUploadBytes(computedNormals);
       }
       if (canUpdatePartially && previousBox) {
         const vertical = updateGridHeightBounds(positions.array, intervalsX + 1, intervalsZ + 1,
