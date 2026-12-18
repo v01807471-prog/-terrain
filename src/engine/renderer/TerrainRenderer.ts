@@ -57,6 +57,7 @@ export class TerrainRenderer {
     uSunIntensity: { value: number };
   };
   private readonly updateQueue = new TerrainUpdateQueue({ maxRegionsPerDrain: 8 });
+  private lastEditUploadBytes = 0;
   private readonly unsubscribe: () => void;
   private showWireframe: boolean;
   private readonly terrain: Terrain;
@@ -157,6 +158,7 @@ export class TerrainRenderer {
   }
 
   private flushTerrainChanges(): void {
+    this.lastEditUploadBytes = 0;
     const changes = this.updateQueue.drain({
       maxRegions: 8,
       priority: { x: this.uniforms.uCamera.value.x, z: this.uniforms.uCamera.value.y }
@@ -191,6 +193,7 @@ export class TerrainRenderer {
 
   private rebuildLocalEditPatches(dirtyBounds?: readonly TerrainBounds[]): void {
     this.localEditPatches.sync(this.editRegions, dirtyBounds);
+    this.lastEditUploadBytes = this.localEditPatches.lastSyncBytes;
   }
 
   setWireframe(enabled: boolean): void {
@@ -249,7 +252,7 @@ export class TerrainRenderer {
     this.uniforms.uSunIntensity.value = Math.max(0, intensity);
   }
 
-  update(camera: THREE.Camera): { visibleTiles: number; totalTiles: number; readyTiles: number; queuedTiles: number; altitude: number; horizonDistance: number; lodScale: number; horizonScale: number; fogScale: number } {
+  update(camera: THREE.Camera): { editUploadBytes: number; visibleTiles: number; totalTiles: number; readyTiles: number; queuedTiles: number; altitude: number; horizonDistance: number; lodScale: number; horizonScale: number; fogScale: number } {
     this.flushTerrainChanges();
     camera.updateMatrixWorld(true);
     const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
@@ -365,7 +368,7 @@ export class TerrainRenderer {
       if (instanceBufferChanged) ring.instances.instanceMatrix.needsUpdate = true;
       if (lodScaleChanged) for (const tile of ring.tiles) if (tile.wire) tile.wire.scale.set(ring.step * lodScale, 1, ring.step * lodScale);
     }
-    return { visibleTiles, totalTiles: this.rings.length * this.tilesPerSide ** 2, readyTiles: this.rings.reduce((n, r) => n + r.tiles.filter(t => t.ready).length, 0), queuedTiles: this.creationQueue.length, altitude, horizonDistance, lodScale, horizonScale, fogScale };
+    return { editUploadBytes: this.lastEditUploadBytes, visibleTiles, totalTiles: this.rings.length * this.tilesPerSide ** 2, readyTiles: this.rings.reduce((n, r) => n + r.tiles.filter(t => t.ready).length, 0), queuedTiles: this.creationQueue.length, altitude, horizonDistance, lodScale, horizonScale, fogScale };
   }
 
   dispose(): void {
