@@ -28,6 +28,7 @@
     "src/engine/renderer/LocalEditPatchPool.selfTest.ts",
     "src/engine/renderer/GridUpdateRanges.selfTest.ts",
     "src/engine/renderer/GridHeightBounds.selfTest.ts",
-    "src/engine/renderer/UpdateRangeBytes.selfTest.ts"
+    "src/engine/renderer/UpdateRangeBytes.selfTest.ts",
+    "src/engine/renderer/TerrainUploadBudget.selfTest.ts"
   ]
 }
