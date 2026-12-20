@@ -2,7 +2,7 @@ import { planTerrainUploads } from './TerrainUploadBudget.js';
 
 export function runTerrainUploadBudgetSelfTests(): { passed: string[] } {
   const passed: string[] = [];
-  const assert = (condition: boolean, message: string): void => { if (!condition) throw new Error(message); passed.push(message); };
+  const assert: (condition: boolean, message: string) => void = (condition, message) => { if (!condition) throw new Error(message); passed.push(message); };
   const tasks = [{ id: 1, bytes: 40, priority: 1 }, { id: 2, bytes: 30, priority: 3 }, { id: 3, bytes: 20, priority: 2 }];
   const plan = planTerrainUploads(tasks, 50);
   assert(plan.selected.map(task => task.id).join(',') === '2,3' && plan.deferred.map(task => task.id).join(',') === '1',
@@ -18,8 +18,9 @@ export function runTerrainUploadBudgetSelfTests(): { passed: string[] } {
   for (const run of [
     () => planTerrainUploads(tasks, -1),
     () => planTerrainUploads([{ id: 1, bytes: 1, priority: 0 }, { id: 1, bytes: 2, priority: 1 }], 4),
-    () => planTerrainUploads([{ id: 1, bytes: -1, priority: 0 }], 4)
+    () => planTerrainUploads([{ id: 1, bytes: -1, priority: 0 }], 4),
+    () => planTerrainUploads([{ id: 1, bytes: Number.MAX_SAFE_INTEGER, priority: 2 }, { id: 2, bytes: 1, priority: 1 }], Number.MAX_SAFE_INTEGER)
   ]) { try { run(); } catch { rejected++; } }
-  assert(rejected === 3, 'отклоняются отрицательный бюджет, дубли ID и отрицательный размер задачи');
+  assert(rejected === 4, 'отклоняются отрицательный бюджет, дубли ID, отрицательный размер и переполнение суммы');
   return { passed };
 }
