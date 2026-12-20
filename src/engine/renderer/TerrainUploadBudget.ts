@@ -30,6 +30,9 @@ export function planTerrainUploads(tasks: readonly TerrainUploadTask[], budgetBy
   let estimatedBytes = 0;
   for (const { task } of ordered) {
     if (task.bytes <= budgetBytes - estimatedBytes || selected.length === 0) {
+      if (task.bytes > Number.MAX_SAFE_INTEGER - estimatedBytes) {
+        throw new RangeError('Суммарная оценка загрузки превышает безопасный целочисленный диапазон');
+      }
       selected.push(task);
       estimatedBytes += task.bytes;
     } else deferred.push(task);
