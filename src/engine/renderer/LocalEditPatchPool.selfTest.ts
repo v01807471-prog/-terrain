@@ -82,6 +82,16 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   assert(pool.activeCount === 1 && group.children[0] === mesh,
     'скрытый патч повторно активируется без создания нового Mesh');
 
+  const secondBounds = { minX: 10, minZ: 0, maxX: 14, maxZ: 4 };
+  pool.sync([bounds, secondBounds]);
+  const firstPatchMesh = group.children[0] as THREE.Mesh;
+  const secondPatchMesh = group.children[1] as THREE.Mesh;
+  pool.sync([secondBounds, bounds]);
+  assert(group.children[0] === firstPatchMesh && group.children[1] === secondPatchMesh
+    && (firstPatchMesh.geometry.getAttribute('position') as THREE.BufferAttribute).getX(0) === 0
+    && (secondPatchMesh.geometry.getAttribute('position') as THREE.BufferAttribute).getX(0) === 10,
+    'перестановка регионов сохраняет идентичность и геометрию каждого edit patch');
+
   pool.dispose();
   assert(group.children.length === 0 && pool.allocatedCount === 0,
     'dispose удаляет меши и освобождает пул');
