@@ -14,6 +14,7 @@ interface PatchSlot {
   intervalsX: number;
   intervalsZ: number;
   bounds: TerrainBounds;
+  key: string;
 }
 
 /**
@@ -22,6 +23,7 @@ interface PatchSlot {
  */
 export class LocalEditPatchPool {
   private readonly slots: PatchSlot[] = [];
+  private readonly slotsByKey = new Map<string, PatchSlot>();
   private lastSyncUploadBytes = 0;
 
   /** Оценка байтов атрибутов, помеченных для загрузки в последнем sync(). */
@@ -35,23 +37,28 @@ export class LocalEditPatchPool {
 
   sync(regions: readonly TerrainBounds[], dirtyRegions?: readonly TerrainBounds[]): void {
     this.lastSyncUploadBytes = 0;
+    const activeKeys = new Set<string>();
     for (let index = 0; index < regions.length; index++) {
       const bounds = regions[index];
+      const key = getEditPatchKey(bounds);
+      if (activeKeys.has(key)) throw new Error('Повторяющиеся границы edit patch');
+      activeKeys.add(key);
       const intervalsX = Math.max(1, Math.min(128,
         Math.ceil((bounds.maxX - bounds.minX) / this.terrain.config.editCellSize)));
       const intervalsZ = Math.max(1, Math.min(128,
         Math.ceil((bounds.maxZ - bounds.minZ) / this.terrain.config.editCellSize)));
       const vertexCount = (intervalsX + 1) * (intervalsZ + 1);
       const indexCount = intervalsX * intervalsZ * 6;
-      let slot = this.slots[index];
+      let slot = this.slotsByKey.get(key);
 
       if (!slot) {
         const geometry = new THREE.BufferGeometry();
         const mesh = new THREE.Mesh(geometry, this.material);
         mesh.frustumCulled = false;
         mesh.renderOrder = 2;
-        slot = { mesh, geometry, vertexCount: 0, indexCount: 0, intervalsX: 0, intervalsZ: 0, bounds: { ...bounds } };
+        slot = { mesh, geometry, vertexCount: 0, indexCount: 0, intervalsX: 0, intervalsZ: 0, bounds: { ...bounds }, key };
         this.slots.push(slot);
+        this.slotsByKey.set(key, slot);
         this.group.add(mesh);
       }
 
@@ -167,8 +174,8 @@ export class LocalEditPatchPool {
       slot.mesh.visible = true;
     }
 
-    for (let index = regions.length; index < this.slots.length; index++) {
-      this.slots[index].mesh.visible = false;
+    for (const slot of this.slots) {
+      if (!activeKeys.has(slot.key)) slot.mesh.visible = false;
     }
   }
 
@@ -188,7 +195,13 @@ export class LocalEditPatchPool {
       slot.geometry.dispose();
     }
     this.slots.length = 0;
+    this.slotsByKey.clear();
   }
+}
+
+/** Стабильный ключ патча не зависит от порядка dirty-областей. */
+function getEditPatchKey(bounds: TerrainBounds): string {
+  return `${bounds.minX}:${bounds.minZ}:${bounds.maxX}:${bounds.maxZ}`;
 }
 
 /** Оценивает именно диапазоны, помеченные для следующей загрузки Three.js. */
