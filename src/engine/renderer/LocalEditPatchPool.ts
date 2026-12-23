@@ -36,6 +36,19 @@ export class LocalEditPatchPool {
   ) {}
 
   sync(regions: readonly TerrainBounds[], dirtyRegions?: readonly TerrainBounds[]): void {
+    this.syncRegions(regions, dirtyRegions, true);
+  }
+
+  /** Синхронизирует один стабильный патч, не скрывая остальные слоты пула. */
+  syncPatch(bounds: TerrainBounds, dirtyRegions?: readonly TerrainBounds[]): void {
+    this.syncRegions([bounds], dirtyRegions, false);
+  }
+
+  private syncRegions(
+    regions: readonly TerrainBounds[],
+    dirtyRegions: readonly TerrainBounds[] | undefined,
+    hideInactive: boolean
+  ): void {
     this.lastSyncUploadBytes = 0;
     const activeKeys = new Set<string>();
     for (let index = 0; index < regions.length; index++) {
@@ -174,8 +187,10 @@ export class LocalEditPatchPool {
       slot.mesh.visible = true;
     }
 
-    for (const slot of this.slots) {
-      if (!activeKeys.has(slot.key)) slot.mesh.visible = false;
+    if (hideInactive) {
+      for (const slot of this.slots) {
+        if (!activeKeys.has(slot.key)) slot.mesh.visible = false;
+      }
     }
   }
 
