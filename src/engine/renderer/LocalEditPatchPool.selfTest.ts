@@ -92,6 +92,13 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
     && (secondPatchMesh.geometry.getAttribute('position') as THREE.BufferAttribute).getX(0) === 10,
     'перестановка регионов сохраняет идентичность и геометрию каждого edit patch');
 
+  heightOffset = 11;
+  pool.syncPatch(bounds, [{ minX: 0, minZ: 0, maxX: 1, maxZ: 1 }]);
+  assert(firstPatchMesh.visible && secondPatchMesh.visible
+    && firstPatchMesh.geometry === mesh.geometry
+    && (firstPatchMesh.geometry.getAttribute('position') as THREE.BufferAttribute).getY(0) === 11,
+    'адресная синхронизация обновляет выбранный патч и сохраняет остальные активные слоты');
+
   pool.dispose();
   assert(group.children.length === 0 && pool.allocatedCount === 0,
     'dispose удаляет меши и освобождает пул');
