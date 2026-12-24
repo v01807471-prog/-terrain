@@ -53,6 +53,7 @@ export class LocalEditPatchPool {
     const activeKeys = new Set<string>();
     for (let index = 0; index < regions.length; index++) {
       const bounds = regions[index];
+      validateEditPatchBounds(bounds);
       const key = getEditPatchKey(bounds);
       if (activeKeys.has(key)) throw new Error('Повторяющиеся границы edit patch');
       activeKeys.add(key);
@@ -228,4 +229,13 @@ function estimateAttributeUploadBytes(attribute: THREE.BufferAttribute): number 
     array.BYTES_PER_ELEMENT,
     array.length
   );
+}
+
+
+/** Проверяет границы до вычисления размеров и выделения GPU-геометрии. */
+function validateEditPatchBounds(bounds: TerrainBounds): void {
+  const values = [bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ];
+  if (!values.every(Number.isFinite) || bounds.maxX <= bounds.minX || bounds.maxZ <= bounds.minZ) {
+    throw new RangeError('Границы edit patch должны быть конечными и иметь положительную площадь');
+  }
 }
