@@ -16,6 +16,17 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
   const pool = new LocalEditPatchPool(group, material, terrain);
   const bounds = { minX: 0, minZ: 0, maxX: 4, maxZ: 4 };
 
+  let invalidBoundsRejected = false;
+  try { pool.sync([{ minX: 0, minZ: 0, maxX: Number.NaN, maxZ: 4 }]); }
+  catch (error) { invalidBoundsRejected = error instanceof RangeError; }
+  assert(invalidBoundsRejected && pool.allocatedCount === 0,
+    'неконечные границы отклоняются до выделения геометрии');
+  invalidBoundsRejected = false;
+  try { pool.sync([{ minX: 2, minZ: 0, maxX: 2, maxZ: 4 }]); }
+  catch (error) { invalidBoundsRejected = error instanceof RangeError; }
+  assert(invalidBoundsRejected && pool.allocatedCount === 0,
+    'нулевая ширина патча отклоняется до выделения геометрии');
+
   pool.sync([bounds]);
   const mesh = group.children[0] as THREE.Mesh;
   const geometry = mesh.geometry;
