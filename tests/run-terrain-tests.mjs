@@ -15,6 +15,7 @@ import { runGridUpdateRangeSelfTests } from '../.test-dist/engine/renderer/GridU
 import { runGridHeightBoundsSelfTests } from '../.test-dist/engine/renderer/GridHeightBounds.selfTest.js';
 import { runUpdateRangeBytesSelfTests } from '../.test-dist/engine/renderer/UpdateRangeBytes.selfTest.js';
 import { runTerrainUploadBudgetSelfTests } from '../.test-dist/engine/renderer/TerrainUploadBudget.selfTest.js';
+import { runTerrainPatchUploadQueueSelfTests } from '../.test-dist/engine/renderer/TerrainPatchUploadQueue.selfTest.js';
 
 const suites = [
   ['Terrain и TerrainEditStore', runTerrainSelfTests()],
@@ -33,6 +34,7 @@ const suites = [
   ['Обновление вертикальных границ сетки', runGridHeightBoundsSelfTests()],
   ['Оценка объёма GPU-диапазонов', runUpdateRangeBytesSelfTests()],
   ['Планирование бюджета загрузки Terrain', runTerrainUploadBudgetSelfTests()],
+  ['Очередь GPU-патчей Terrain', runTerrainPatchUploadQueueSelfTests()],
   ['Физический прототип', runTerrainPhysicsSelfTests()]
 ];
 let total = 0;
