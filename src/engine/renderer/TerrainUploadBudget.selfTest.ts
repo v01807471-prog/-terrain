@@ -10,6 +10,13 @@ export function runTerrainUploadBudgetSelfTests(): { passed: string[] } {
   assert(plan.estimatedBytes === 50, 'оценка плана равна сумме выбранных задач');
   const oversized = planTerrainUploads([{ id: 4, bytes: 120, priority: 0 }], 50);
   assert(oversized.selected.length === 1 && oversized.estimatedBytes === 120, 'атомарная задача крупнее бюджета не блокируется навсегда');
+  const oversizedWithDeferred = planTerrainUploads([
+    { id: 7, bytes: Number.MAX_SAFE_INTEGER, priority: 2 },
+    { id: 8, bytes: 1, priority: 1 }
+  ], Number.MAX_SAFE_INTEGER);
+  assert(oversizedWithDeferred.selected.length === 1 && oversizedWithDeferred.deferred[0].id === 8
+    && oversizedWithDeferred.estimatedBytes === Number.MAX_SAFE_INTEGER,
+    'после допуска неделимой задачи остальные операции откладываются без переполнения оценки');
   const empty = planTerrainUploads(tasks, 0);
   assert(empty.selected.length === 1 && empty.deferred.length === 2, 'нулевой бюджет оставляет одну неделимую задачу для гарантии прогресса');
   const stable = planTerrainUploads([{ id: 5, bytes: 10, priority: 1 }, { id: 6, bytes: 10, priority: 1 }], 10);
@@ -19,8 +26,8 @@ export function runTerrainUploadBudgetSelfTests(): { passed: string[] } {
     () => planTerrainUploads(tasks, -1),
     () => planTerrainUploads([{ id: 1, bytes: 1, priority: 0 }, { id: 1, bytes: 2, priority: 1 }], 4),
     () => planTerrainUploads([{ id: 1, bytes: -1, priority: 0 }], 4),
-    () => planTerrainUploads([{ id: 1, bytes: Number.MAX_SAFE_INTEGER, priority: 2 }, { id: 2, bytes: 1, priority: 1 }], Number.MAX_SAFE_INTEGER)
+    () => planTerrainUploads([{ id: 1, bytes: Number.MAX_SAFE_INTEGER + 1, priority: 1 }], Number.MAX_SAFE_INTEGER)
   ]) { try { run(); } catch { rejected++; } }
-  assert(rejected === 4, 'отклоняются отрицательный бюджет, дубли ID, отрицательный размер и переполнение суммы');
+  assert(rejected === 4, 'отклоняются отрицательный бюджет, дубли ID, отрицательный и небезопасный размер');
   return { passed };
 }
