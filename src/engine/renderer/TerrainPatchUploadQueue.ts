@@ -9,20 +9,29 @@ export interface TerrainPatchUpload {
   priority: number;
 }
 
+export interface ReservedTerrainPatchUpload {
+  token: number;
+  upload: TerrainPatchUpload;
+}
+
 interface PendingUpload extends TerrainPatchUpload {
   order: number;
 }
 
 /**
- * Хранит последние ожидающие изменения каждого GPU-патча.
- * Повторное событие объединяет dirty bounds и не создаёт вторую задачу.
- * Выбранные задачи удаляются только при выдаче; отложенные остаются в очереди.
+ * Хранит ожидающие и зарезервированные обновления GPU-патчей.
+ * Выдача задачи не считается успешной загрузкой: вызывающий код обязан
+ * подтвердить её через acknowledge() либо вернуть через retry().
  */
 export class TerrainPatchUploadQueue {
   private readonly pending = new Map<string, PendingUpload>();
+  private readonly reserved = new Map<number, PendingUpload>();
   private nextOrder = 0;
+  private nextToken = 1;
 
-  get size(): number { return this.pending.size; }
+  get size(): number { return this.pending.size + this.reserved.size; }
+  get pendingSize(): number { return this.pending.size; }
+  get reservedSize(): number { return this.reserved.size; }
 
   enqueue(upload: TerrainPatchUpload): void {
     validateUpload(upload);
@@ -31,13 +40,54 @@ export class TerrainPatchUploadQueue {
       this.pending.set(upload.id, { ...upload, bounds: { ...upload.bounds }, order: this.nextOrder++ });
       return;
     }
-    previous.bounds = unionBounds(previous.bounds, upload.bounds);
-    previous.version = Math.max(previous.version, upload.version);
-    // bytes описывает полную следующую синхронизацию патча, а не сумму событий.
-    previous.bytes = upload.bytes;
-    previous.priority = Math.max(previous.priority, upload.priority);
+    mergeUpload(previous, upload);
   }
 
+  /** Резервирует выбранные задачи до явного acknowledge() или retry(). */
+  reserve(budgetBytes: number): ReservedTerrainPatchUpload[] {
+    const entries = [...this.pending.values()];
+    const tasks = entries.map((entry, id) => ({ id, bytes: entry.bytes, priority: entry.priority }));
+    const plan = planTerrainUploads(tasks, budgetBytes);
+    const selected = plan.selected
+      .map(task => entries[task.id])
+      .sort((a, b) => a.order - b.order);
+    return selected.map(entry => {
+      if (!Number.isSafeInteger(this.nextToken)) throw new RangeError('Исчерпан диапазон идентификаторов резервирования');
+      const token = this.nextToken++;
+      this.pending.delete(entry.id);
+      this.reserved.set(token, entry);
+      const { order: _order, ...upload } = entry;
+      return { token, upload: { ...upload, bounds: { ...upload.bounds } } };
+    });
+  }
+
+  /** Подтверждает только конкретную зарезервированную попытку. */
+  acknowledge(token: number): boolean {
+    return this.reserved.delete(token);
+  }
+
+  /**
+   * Возвращает неудачную попытку. Если за время загрузки пришло новое событие,
+   * объединяет его с исходными dirty bounds и оставляет более новую версию/оценку.
+   */
+  retry(token: number): boolean {
+    const reserved = this.reserved.get(token);
+    if (!reserved) return false;
+    this.reserved.delete(token);
+    const pending = this.pending.get(reserved.id);
+    if (pending) {
+      const latest = { ...pending };
+      pending.bounds = unionBounds(reserved.bounds, latest.bounds);
+      pending.version = Math.max(reserved.version, latest.version);
+      pending.bytes = latest.bytes;
+      pending.priority = Math.max(reserved.priority, latest.priority);
+    } else {
+      this.pending.set(reserved.id, { ...reserved, bounds: { ...reserved.bounds }, order: this.nextOrder++ });
+    }
+    return true;
+  }
+
+  /** Совместимый одношаговый API для потребителей без подтверждения загрузки. */
   drain(budgetBytes: number): TerrainPatchUpload[] {
     const entries = [...this.pending.values()];
     const tasks = entries.map((entry, id) => ({ id, bytes: entry.bytes, priority: entry.priority }));
@@ -46,10 +96,13 @@ export class TerrainPatchUploadQueue {
       .map(task => entries[task.id])
       .sort((a, b) => a.order - b.order);
     for (const entry of selected) this.pending.delete(entry.id);
-    return selected.map(({ order: _order, ...upload }) => upload);
+    return selected.map(({ order: _order, ...upload }) => ({ ...upload, bounds: { ...upload.bounds } }));
   }
 
-  clear(): void { this.pending.clear(); }
+  clear(): void {
+    this.pending.clear();
+    this.reserved.clear();
+  }
 }
 
 function validateUpload(upload: TerrainPatchUpload): void {
@@ -61,6 +114,14 @@ function validateUpload(upload: TerrainPatchUpload): void {
     || b.maxX <= b.minX || b.maxZ <= b.minZ) {
     throw new RangeError('Некорректная задача загрузки edit patch');
   }
+}
+
+function mergeUpload(target: PendingUpload, incoming: TerrainPatchUpload): void {
+  target.bounds = unionBounds(target.bounds, incoming.bounds);
+  target.version = Math.max(target.version, incoming.version);
+  // bytes описывает полную следующую синхронизацию патча, а не сумму событий.
+  target.bytes = incoming.bytes;
+  target.priority = Math.max(target.priority, incoming.priority);
 }
 
 function unionBounds(a: TerrainBounds, b: TerrainBounds): TerrainBounds {
