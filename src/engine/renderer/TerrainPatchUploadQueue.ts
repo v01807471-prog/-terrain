@@ -45,7 +45,10 @@ export class TerrainPatchUploadQueue {
 
   /** Резервирует выбранные задачи до явного acknowledge() или retry(). */
   reserve(budgetBytes: number): ReservedTerrainPatchUpload[] {
-    const entries = [...this.pending.values()];
+    // Не допускаем параллельные загрузки одного патча: иначе более старая
+    // попытка может завершиться после новой и перезаписать актуальную геометрию.
+    const reservedIds = new Set([...this.reserved.values()].map(entry => entry.id));
+    const entries = [...this.pending.values()].filter(entry => !reservedIds.has(entry.id));
     const tasks = entries.map((entry, id) => ({ id, bytes: entry.bytes, priority: entry.priority }));
     const plan = planTerrainUploads(tasks, budgetBytes);
     const selected = plan.selected
