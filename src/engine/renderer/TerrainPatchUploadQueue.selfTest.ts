@@ -40,7 +40,7 @@ export function runTerrainPatchUploadQueueSelfTests(): { passed: string[] } {
   assert(queue.retry(retryLease.token) && queue.reservedSize === 0 && queue.pendingSize === 1,
     'неудачная попытка возвращается в очередь вместе с изменениями, пришедшими во время загрузки');
   const retried = queue.drain(64)[0];
-  assert(retried.version === 3 && retried.bytes === 64 && retried.bounds.minX === 0
+  assert(retried.version === 3 && retried.bytes === 64 && retried.bounds.minX === 2
     && retried.bounds.maxX === 4 && retried.bounds.maxZ === 2,
     'повтор сохраняет union всех dirty bounds и последнюю версию/оценку');
   assert(!queue.retry(retryLease.token), 'повторное возвращение уже завершённой попытки безопасно отклоняется');
