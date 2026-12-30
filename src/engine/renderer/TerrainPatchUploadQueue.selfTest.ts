@@ -30,6 +30,8 @@ export function runTerrainPatchUploadQueueSelfTests(): { passed: string[] } {
   queue.enqueue({ id: 'patch', bounds: { minX: 2, minZ: 0, maxX: 3, maxZ: 1 }, version: 2, bytes: 48, priority: 4 });
   assert(queue.pendingSize === 1 && queue.reservedSize === 1,
     'новое изменение того же патча во время загрузки сохраняется отдельно');
+  assert(queue.reserve(48).length === 0 && queue.pendingSize === 1,
+    'один патч не резервируется повторно до завершения предыдущей попытки');
   assert(queue.acknowledge(lease.token) && !queue.acknowledge(lease.token),
     'подтверждение завершает только существующую попытку и идемпотентно отклоняет повтор');
 
