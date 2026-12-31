@@ -56,6 +56,22 @@ export function runLocalEditPatchPoolSelfTests(): { passed: string[] } {
     && normal.updateRanges.reduce((sum, range) => sum + range.count, 0) < normal.array.length,
     'нормали пересчитываются и загружаются только в локальной области с соседними ячейками');
 
+  const partialBox = geometry.boundingBox;
+  if (!partialBox) throw new Error('Для edit patch отсутствует boundingBox');
+  let expectedMinY = Infinity, expectedMaxY = -Infinity;
+  for (let i = 1; i < position.array.length; i += 3) {
+    expectedMinY = Math.min(expectedMinY, position.array[i]);
+    expectedMaxY = Math.max(expectedMaxY, position.array[i]);
+  }
+  assert(Math.abs(partialBox.min.y - expectedMinY) < 1e-6
+    && Math.abs(partialBox.max.y - expectedMaxY) < 1e-6,
+    'частичное обновление сохраняет точные вертикальные границы после изменения прежнего экстремума');
+  const partialSphere = geometry.boundingSphere;
+  assert(!!partialSphere && Array.from({ length: position.count }, (_, i) =>
+    partialSphere.distanceToPoint(new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i))) <= partialSphere.radius + 1e-5
+  ).every(Boolean),
+    'сфера ограничивающего объёма содержит все вершины после частичного обновления');
+
   const testPositions = new Float32Array([
     0, 0, 0, 1, 0, 0, 2, 0, 0,
     0, 0, 1, 1, 1, 1, 2, 0, 1,
